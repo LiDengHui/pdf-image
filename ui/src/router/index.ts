@@ -1,0 +1,155 @@
+import { createRouter, createWebHashHistory } from "vue-router";
+import type { RouteLocationNormalized } from "vue-router";
+
+// 路由级代码分割：各视图按需加载，避免打进单个超大 chunk
+const PdfToImage = () => import("../views/PdfToImage.vue");
+const PdfMerge = () => import("../views/PdfMerge.vue");
+const PdfSplit = () => import("../views/PdfSplit.vue");
+const Image2Pdf = () => import("../views/Image2Pdf.vue");
+const ImageMerge = () => import("../views/ImageMerge.vue");
+const ImageCrop = () => import("../views/ImageCrop.vue");
+const ImageCrop2 = () => import("../views/ImageCrop2.vue");
+const Md2Docx = () => import("../views/Md2Docx.vue");
+const Md2Pdf = () => import("../views/Md2Pdf.vue");
+const SystemPanel = () => import("../views/SystemPanel.vue");
+const ProcessManager = () => import("../views/ProcessManager.vue");
+const ScheduleView = () => import("../views/ScheduleView.vue");
+const NetworkSplit = () => import("../views/NetworkSplit.vue");
+const LeaveView = () => import("../views/LeaveView.vue");
+const DialogDemo = () => import("../views/DialogDemo.vue");
+
+export const routes = [
+  { path: "/", redirect: "/pdf/to-image" },
+  {
+    path: "/pdf/to-image",
+    name: "pdf-to-image",
+    component: PdfToImage,
+    meta: { label: "PDF 转图片", group: "PDF 工具" },
+  },
+  {
+    path: "/pdf/merge",
+    name: "pdf-merge",
+    component: PdfMerge,
+    meta: { label: "PDF 合并", group: "PDF 工具" },
+  },
+  {
+    path: "/pdf/split",
+    name: "pdf-split",
+    component: PdfSplit,
+    meta: { label: "PDF 拆分", group: "PDF 工具" },
+  },
+  {
+    path: "/image/to-pdf",
+    name: "image-to-pdf",
+    component: Image2Pdf,
+    meta: { label: "图片转 PDF", group: "图片工具" },
+  },
+  {
+    path: "/image/merge",
+    name: "image-merge",
+    component: ImageMerge,
+    meta: { label: "图片合并", group: "图片工具" },
+  },
+  {
+    path: "/image/crop",
+    name: "image-crop",
+    component: ImageCrop,
+    meta: { label: "图片裁剪", group: "图片工具" },
+  },
+  {
+    path: "/image/crop2",
+    name: "image-crop2",
+    component: ImageCrop2,
+    meta: { label: "图片剪裁二", group: "图片工具" },
+  },
+  {
+    path: "/md/to-docx",
+    name: "md-to-docx",
+    component: Md2Docx,
+    meta: { label: "Markdown 转 Word", group: "Markdown 工具" },
+  },
+  {
+    path: "/md/to-pdf",
+    name: "md-to-pdf",
+    component: Md2Pdf,
+    meta: { label: "Markdown 转 PDF", group: "Markdown 工具" },
+  },
+  {
+    path: "/system",
+    name: "system",
+    component: SystemPanel,
+    meta: { label: "环境配置", group: "系统" },
+  },
+  {
+    path: "/system/process",
+    name: "process-manager",
+    component: ProcessManager,
+    meta: { label: "进程管理", group: "系统" },
+  },
+  {
+    path: "/system/schedule",
+    name: "system-schedule",
+    component: ScheduleView,
+    meta: { label: "作息时间表", group: "系统" },
+  },
+  {
+    path: "/system/network-split",
+    name: "network-split",
+    component: NetworkSplit,
+    meta: { label: "网络分流", group: "系统" },
+  },
+  {
+    path: "/leave",
+    name: "leave",
+    component: LeaveView,
+    meta: { label: "请假登记", group: "假期管理" },
+  },
+  {
+    path: "/demo/dialog",
+    name: "dialog-demo",
+    component: DialogDemo,
+    meta: { label: "弹框示例", group: "组件示例" },
+  },
+  // 旧路径兼容重定向
+  { path: "/pdf2image", redirect: "/pdf/to-image" },
+  { path: "/image2pdf", redirect: "/image/to-pdf" },
+  { path: "/pdftools", redirect: "/pdf/merge" },
+  { path: "/imagetools", redirect: "/image/merge" },
+];
+
+// 全局状态引用（由 App.vue 注入）
+let _isRunning = () => false;
+let _setStatus: ((tone: any, title: string, detail: string) => void) | null =
+  null;
+
+export function setRouteGuards(
+  isRunning: () => boolean,
+  setStatus: (tone: any, title: string, detail: string) => void,
+) {
+  _isRunning = isRunning;
+  _setStatus = setStatus;
+}
+
+const router = createRouter({
+  history: createWebHashHistory(),
+  routes,
+});
+
+// 导航守卫：执行中时阻止离开（vue-router 5 起用返回值代替 next 回调）
+router.beforeEach(
+  (_to: RouteLocationNormalized, _from: RouteLocationNormalized) => {
+    if (_isRunning()) {
+      if (_setStatus) {
+        _setStatus(
+          "error",
+          "操作被阻止",
+          "任务正在执行中，请等待完成后再切换页面。",
+        );
+      }
+      return false;
+    }
+    return true;
+  },
+);
+
+export default router;

@@ -1,0 +1,64 @@
+use std::fs;
+use std::path::Path;
+
+#[test]
+fn tauri_bundle_does_not_require_windows_pandoc_executable() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("src-tauri")
+        .join("tauri.conf.json");
+    let config = fs::read_to_string(path).expect("tauri config readable");
+    assert!(!config.contains("pandoc.exe"));
+    assert!(!config.contains("\"resources\""));
+}
+
+#[cfg(not(windows))]
+#[test]
+fn add_path_reports_unsupported_platform_on_macos() {
+    let output = assert_cmd::Command::cargo_bin("dhlr")
+        .expect("binary exists")
+        .arg("add-path")
+        .output()
+        .expect("dhlr runs");
+
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("add-path command is only supported on Windows"),
+        "unexpected stderr: {stderr}"
+    );
+}
+
+#[test]
+fn tauri_gui_source_has_non_windows_process_command_branches() {
+    let lib = fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("src-tauri/src/lib.rs"),
+    )
+    .expect("Tauri lib source readable");
+    let net = fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("src-tauri/src/net_split.rs"),
+    )
+    .expect("Tauri net_split source readable");
+
+    assert!(lib.contains("#[cfg(not(windows))]"));
+    assert!(net.contains("#[cfg(not(windows))]"));
+}
+
+#[cfg(not(windows))]
+#[test]
+fn pandoc_binary_name_has_no_windows_extension_on_macos() {
+    assert_eq!(
+        pdf_to_image::tool_paths::primary_executable_name("pandoc"),
+        "pandoc"
+    );
+}
+
+#[test]
+fn readme_documents_macos_setup() {
+    let readme =
+        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("README.md"))
+            .expect("README readable");
+
+    assert!(readme.contains("## macOS"));
+    assert!(readme.contains("brew install pandoc"));
+    assert!(readme.contains("pnpm tauri build"));
+}

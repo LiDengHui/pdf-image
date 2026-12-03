@@ -1,0 +1,83 @@
+<script setup lang="ts">
+import { inject } from "vue";
+import type { Ref } from "vue";
+import { invoke } from "@tauri-apps/api/core";
+import FileDropZone from "../components/FileDropZone.vue";
+import SortableFileList from "../components/SortableFileList.vue";
+import { useSessionState } from "../utils/sessionState";
+
+const runCommand =
+  inject<(cmd: string, payload: unknown) => Promise<void>>("runCommand")!;
+const running = inject<Ref<boolean>>("running")!;
+
+const mergeInputs = useSessionState<string[]>("pdfMerge.inputs", []);
+const mergeOutput = useSessionState("pdfMerge.output", "");
+
+async function pickFiles() {
+  const paths = await invoke<string[]>("select_files", { filter: "pdf" });
+  if (paths) mergeInputs.value = [...mergeInputs.value, ...paths];
+}
+
+async function onPickMergeSave() {
+  const p = await invoke<string | null>("select_save_file", {
+    filter: "pdf",
+    default_name: "merged.pdf",
+  });
+  if (p) mergeOutput.value = p;
+}
+
+function onMergeDrop(files: string[]) {
+  const pdfs = files.filter((f) => f.toLowerCase().endsWith(".pdf"));
+  mergeInputs.value = [...mergeInputs.value, ...pdfs];
+}
+
+function runMerge() {
+  runCommand("pdf_merge", {
+    inputs: mergeInputs.value,
+    output: mergeOutput.value,
+  });
+}
+</script>
+
+<template>
+  <div>
+    <FileDropZone
+      title="导入待合并 PDF"
+      hint="拖入一个或多个 PDF 文件，列表顺序将直接影响最终合并顺序。"
+      :chips="['多个 PDF', '顺序可调整']"
+      @drop="onMergeDrop"
+    />
+
+    <el-card shadow="never" class="form-card">
+      <template #header>合并文件</template>
+      <div class="form-row-btns">
+        <el-button @click="pickFiles">添加 PDF</el-button>
+        <el-button @click="mergeInputs = []">清空</el-button>
+      </div>
+      <SortableFileList v-model="mergeInputs" />
+      <el-form label-width="80px" style="margin-top: 12px">
+        <el-form-item label="输出 PDF">
+          <el-input
+            v-model="mergeOutput"
+            placeholder="选择保存位置"
+            clearable
+          />
+          <el-button
+            :disabled="running"
+            style="margin-left: 8px"
+            @click="onPickMergeSave"
+          >
+            保存为
+          </el-button>
+        </el-form-item>
+      </el-form>
+    </el-card>
+
+    <div class="action-bar">
+      <div class="muted-text">确认顺序无误后开始合并。</div>
+      <el-button type="primary" :loading="running" @click="runMerge">
+        {{ running ? "执行中..." : "开始执行" }}
+      </el-button>
+    </div>
+  </div>
+</template>

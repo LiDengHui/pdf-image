@@ -1,0 +1,110 @@
+<script setup lang="ts">
+import { inject } from "vue";
+import type { Ref } from "vue";
+import { invoke } from "@tauri-apps/api/core";
+import FileDropZone from "../components/FileDropZone.vue";
+import SortableFileList from "../components/SortableFileList.vue";
+import { useSessionState } from "../utils/sessionState";
+
+const runCommand =
+  inject<(cmd: string, payload: unknown) => Promise<void>>("runCommand")!;
+const running = inject<Ref<boolean>>("running")!;
+
+const inputs = useSessionState<string[]>("i2p.inputs", []);
+const output = useSessionState("i2p.output", "");
+const dpi = useSessionState("i2p.dpi", "300");
+const pageSize = useSessionState("i2p.pageSize", "original");
+
+async function addFiles() {
+  const paths = await invoke<string[]>("select_files", { filter: "images" });
+  if (paths) inputs.value = [...inputs.value, ...paths];
+}
+
+async function useDir() {
+  const path = await invoke<string | null>("select_folder");
+  if (path) inputs.value = [path];
+}
+
+async function pickSave() {
+  const base = inputs.value[0]?.split(/[\\/]/).pop() || "merged";
+  const defaultName = base.replace(/\.[^.]+$/, "") + ".pdf";
+  const path = await invoke<string | null>("select_save_file", {
+    filter: "pdf",
+    default_name: defaultName,
+  });
+  if (path) output.value = path;
+}
+
+function onDrop(files: string[]) {
+  const imgs = files.filter((f) => /\.(png|jpg|jpeg)$/i.test(f));
+  inputs.value = [...inputs.value, ...imgs];
+}
+
+function run() {
+  runCommand("image2pdf", {
+    inputs: inputs.value,
+    output: output.value.trim() || null,
+    dpi: parseFloat(dpi.value) || 300,
+    page_size: pageSize.value,
+  });
+}
+</script>
+
+<template>
+  <div>
+    <FileDropZone
+      title="导入图片素材"
+      hint="拖入多张图片，或拖入一个目录。当前列表顺序就是输出页顺序。"
+      :chips="['PNG', 'JPG', 'JPEG']"
+      @drop="onDrop"
+    />
+
+    <el-card shadow="never" class="form-card">
+      <template #header>图片列表</template>
+      <div class="form-row-btns">
+        <el-button @click="addFiles">添加文件</el-button>
+        <el-button @click="useDir">使用目录</el-button>
+        <el-button @click="inputs = []">清空</el-button>
+      </div>
+      <SortableFileList v-model="inputs" />
+    </el-card>
+
+    <el-card shadow="never" class="form-card">
+      <template #header>参数与输出</template>
+      <el-form inline label-width="auto">
+        <el-form-item label="DPI">
+          <el-input v-model="dpi" style="width: 110px" />
+        </el-form-item>
+        <el-form-item label="页面模式">
+          <el-radio-group v-model="pageSize">
+            <el-radio-button value="original">原始尺寸</el-radio-button>
+            <el-radio-button value="a4">适配 A4</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+      </el-form>
+      <el-form label-width="80px">
+        <el-form-item label="输出 PDF">
+          <el-input
+            v-model="output"
+            placeholder="留空则输出到第一个输入所在目录，文件名相同、后缀为 .pdf"
+            clearable
+          />
+          <el-button
+            :disabled="running"
+            style="margin-left: 8px"
+            @click="pickSave"
+          >
+            保存为
+          </el-button>
+        </el-form-item>
+      </el-form>
+    </el-card>
+
+    <div class="action-bar">
+      <div class="muted-text">目录模式下只保留一个目录输入。</div>
+      <el-button type="primary" :loading="running" @click="run">
+        {{ running ? "执行中..." : "开始执行" }}
+      </el-button>
+    </div>
+  </div>
+</template>

@@ -1,0 +1,99 @@
+<script setup lang="ts">
+import { inject } from "vue";
+import type { Ref } from "vue";
+import { invoke } from "@tauri-apps/api/core";
+import FileDropZone from "../components/FileDropZone.vue";
+import SortableFileList from "../components/SortableFileList.vue";
+import { useSessionState } from "../utils/sessionState";
+
+const runCommand =
+  inject<(cmd: string, payload: unknown) => Promise<void>>("runCommand")!;
+const running = inject<Ref<boolean>>("running")!;
+
+const splitInputs = useSessionState<string[]>("pdfSplit.inputs", []);
+const splitOutput = useSessionState("pdfSplit.output", "");
+const splitPages = useSessionState("pdfSplit.pages", "");
+
+async function onPickSplitFiles() {
+  const paths = await invoke<string[]>("select_files", { filter: "pdf" });
+  if (paths) splitInputs.value = [...splitInputs.value, ...paths];
+}
+
+async function onPickSplitFolder() {
+  const p = await invoke<string | null>("select_folder");
+  if (p) splitOutput.value = p;
+}
+
+function onSplitDrop(files: string[]) {
+  const pdfs = files.filter((f) => f.toLowerCase().endsWith(".pdf"));
+  splitInputs.value = [...splitInputs.value, ...pdfs];
+}
+
+// 后端命令为单文件入参，这里逐个文件顺序执行
+async function runSplit() {
+  for (const file of splitInputs.value) {
+    await runCommand("pdf_split", {
+      input: file,
+      output: splitOutput.value,
+      pages: splitPages.value || null,
+    });
+  }
+}
+</script>
+
+<template>
+  <div>
+    <FileDropZone
+      title="导入待拆分 PDF"
+      hint="拖入一个或多个 PDF 文件，或使用下方按钮选择。"
+      :chips="['多个 PDF', '按页拆分']"
+      @drop="onSplitDrop"
+    />
+
+    <el-card shadow="never" class="form-card">
+      <template #header>文件与设置</template>
+      <div class="form-row-btns">
+        <el-button @click="onPickSplitFiles">添加 PDF</el-button>
+        <el-button @click="splitInputs = []">清空</el-button>
+      </div>
+      <SortableFileList v-model="splitInputs" />
+      <el-form label-width="80px" style="margin-top: 12px">
+        <el-form-item label="页码标记">
+          <el-input
+            v-model="splitPages"
+            placeholder="例如 1,3,5（留空逐页拆分）"
+            clearable
+          />
+        </el-form-item>
+        <el-form-item label="输出目录">
+          <el-input
+            v-model="splitOutput"
+            placeholder="选择输出目录"
+            clearable
+          />
+          <el-button
+            :disabled="running"
+            style="margin-left: 8px"
+            @click="onPickSplitFolder"
+          >
+            选择目录
+          </el-button>
+        </el-form-item>
+      </el-form>
+    </el-card>
+
+    <div class="action-bar">
+      <div class="muted-text">
+        页码留空时默认逐页拆分；多个文件将按列表顺序逐个执行。
+      </div>
+      <el-button
+        type="primary"
+        :loading="running"
+        :disabled="splitInputs.length === 0"
+        @click="runSplit"
+      >
+        {{ running ? "执行中..." : "开始执行" }}
+      </el-button>
+    </div>
+  </div>
+</template>

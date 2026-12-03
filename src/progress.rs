@@ -1,0 +1,173 @@
+use std::sync::Mutex;
+use std::time::Duration;
+
+use indicatif::{ProgressBar, ProgressDrawTarget, ProgressStyle};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PageProgress {
+    pub completed_items: usize,
+    pub total_items: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ProgressEvent {
+    RenderStarted { total_pages: usize },
+    PageRendered(PageProgress),
+    RenderFinished,
+    ImageLoadStarted { total_images: usize },
+    ImageLoaded(PageProgress),
+    ImageLoadFinished,
+    PdfBuildStarted { total_pages: usize },
+    PdfPageBuilt(PageProgress),
+    PdfBuildFinished,
+    PdfWriteStarted,
+    PdfWriteFinished,
+    PageWriteStarted { total_pages: usize },
+    PageWritten(PageProgress),
+    PageWriteFinished,
+    GridComposeStarted { total_pages: usize },
+    GridComposed(PageProgress),
+    GridComposeFinished,
+    GridWriteStarted,
+    GridWriteFinished,
+    ConvertStarted { total_inputs: usize },
+    InputConverted(PageProgress),
+    ConvertFinished,
+}
+
+pub trait ProgressSink: Send + Sync {
+    fn on_event(&self, _event: ProgressEvent) {}
+}
+
+#[derive(Default)]
+pub struct NoopProgressSink;
+
+impl ProgressSink for NoopProgressSink {}
+
+pub struct TerminalProgressSink {
+    progress_bar: Mutex<Option<ProgressBar>>,
+}
+
+impl TerminalProgressSink {
+    pub fn new() -> Self {
+        Self {
+            progress_bar: Mutex::new(None),
+        }
+    }
+
+    fn progress_bar_style() -> ProgressStyle {
+        ProgressStyle::with_template("{spinner:.green} {msg} [{bar:40.cyan/blue}] {pos}/{len}")
+            .expect("progress template is valid")
+            .progress_chars("=> ")
+    }
+
+    fn spinner_style() -> ProgressStyle {
+        ProgressStyle::with_template("{spinner:.green} {msg}").expect("spinner template is valid")
+    }
+
+    fn start_progress_bar(&self, message: &str, total_items: usize) {
+        let progress_bar =
+            ProgressBar::with_draw_target(Some(total_items as u64), ProgressDrawTarget::stderr());
+        progress_bar.set_style(Self::progress_bar_style());
+        progress_bar.set_message(message.to_string());
+        progress_bar.set_position(0);
+        progress_bar.enable_steady_tick(Duration::from_millis(100));
+        self.replace_progress_bar(progress_bar);
+    }
+
+    fn start_spinner(&self, message: &str) {
+        let progress_bar = ProgressBar::with_draw_target(None, ProgressDrawTarget::stderr());
+        progress_bar.set_style(Self::spinner_style());
+        progress_bar.set_message(message.to_string());
+        progress_bar.enable_steady_tick(Duration::from_millis(100));
+        self.replace_progress_bar(progress_bar);
+    }
+
+    fn replace_progress_bar(&self, progress_bar: ProgressBar) {
+        let mut current = self.progress_bar.lock().expect("progress bar lock");
+        if let Some(previous) = current.replace(progress_bar) {
+            previous.finish_and_clear();
+        }
+    }
+
+    fn current_progress_bar(&self) -> Option<ProgressBar> {
+        self.progress_bar.lock().expect("progress bar lock").clone()
+    }
+
+    fn finish_current(&self) {
+        if let Some(progress_bar) = self.progress_bar.lock().expect("progress bar lock").take() {
+            progress_bar.finish_and_clear();
+        }
+    }
+
+    fn finish_current_with_message(&self, message: &str) {
+        if let Some(progress_bar) = self.progress_bar.lock().expect("progress bar lock").take() {
+            progress_bar.finish_with_message(message.to_string());
+        }
+    }
+}
+
+impl Drop for TerminalProgressSink {
+    fn drop(&mut self) {
+        if let Some(progress_bar) = self.progress_bar.lock().expect("progress bar lock").take() {
+            progress_bar.finish_and_clear();
+        }
+    }
+}
+
+impl ProgressSink for TerminalProgressSink {
+    fn on_event(&self, event: ProgressEvent) {
+        match event {
+            ProgressEvent::RenderStarted { total_pages } => {
+                self.start_progress_bar("Rendering pages", total_pages)
+            }
+            ProgressEvent::PageRendered(progress)
+            | ProgressEvent::PageWritten(progress)
+            | ProgressEvent::GridComposed(progress)
+            | ProgressEvent::ImageLoaded(progress)
+            | ProgressEvent::InputConverted(progress)
+            | ProgressEvent::PdfPageBuilt(progress) => {
+                if let Some(progress_bar) = self.current_progress_bar() {
+                    progress_bar.set_position(progress.completed_items as u64);
+                }
+            }
+            ProgressEvent::RenderFinished
+            | ProgressEvent::ImageLoadFinished
+            | ProgressEvent::PdfBuildFinished
+            | ProgressEvent::PageWriteFinished
+            | ProgressEvent::ConvertFinished
+            | ProgressEvent::GridComposeFinished => {
+                self.finish_current();
+            }
+            ProgressEvent::GridWriteFinished => {
+                self.finish_current_with_message("Writing PNG done")
+            }
+            ProgressEvent::PdfWriteFinished => self.finish_current_with_message("Writing PDF done"),
+            ProgressEvent::ImageLoadStarted { total_images } => {
+                self.start_progress_bar("Loading images", total_images)
+            }
+            ProgressEvent::PdfBuildStarted { total_pages } => {
+                self.start_progress_bar("Building PDF pages", total_pages)
+            }
+            ProgressEvent::PdfWriteStarted => self.start_spinner("Writing PDF"),
+            ProgressEvent::PageWriteStarted { total_pages } => {
+                self.start_progress_bar("Writing pages", total_pages)
+            }
+            ProgressEvent::GridComposeStarted { total_pages } => {
+                self.start_progress_bar("Composing grid", total_pages)
+            }
+            ProgressEvent::GridWriteStarted => self.start_spinner("Writing PNG"),
+            ProgressEvent::ConvertStarted { total_inputs } => {
+                self.start_progress_bar("Converting documents", total_inputs)
+            }
+        }
+    }
+}
+
+pub fn render_progress_sink_for(stderr_is_terminal: bool) -> Box<dyn ProgressSink> {
+    if stderr_is_terminal {
+        return Box::new(TerminalProgressSink::new());
+    }
+
+    Box::new(NoopProgressSink)
+}
