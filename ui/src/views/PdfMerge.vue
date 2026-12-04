@@ -42,6 +42,7 @@ function runMerge() {
 <template>
   <div>
     <FileDropZone
+      :compact="mergeInputs.length > 0"
       title="导入待合并 PDF"
       hint="拖入一个或多个 PDF 文件，列表顺序将直接影响最终合并顺序。"
       :chips="['多个 PDF', '顺序可调整']"

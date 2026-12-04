@@ -421,6 +421,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="print-page">
     <FileDropZone
+      :compact="!!input"
       title="导入要打印的 PDF"
       hint="拖入 PDF，或使用下方按钮选择；缩略图按需加载，大文档也不会卡顿。"
       :chips="['选页预览', '只打印选中页']"

@@ -2,11 +2,16 @@
 import { ref } from "vue";
 import { UploadFilled } from "@element-plus/icons-vue";
 
-defineProps<{
-  title: string;
-  hint: string;
-  chips: string[];
-}>();
+withDefaults(
+  defineProps<{
+    title: string;
+    hint: string;
+    chips: string[];
+    /** 已导入内容时收成一条细条，避免占掉首屏空间 */
+    compact?: boolean;
+  }>(),
+  { compact: false },
+);
 
 const emit = defineEmits<{
   drop: [files: string[]];
@@ -34,7 +39,7 @@ function onDrop(e: DragEvent) {
 <template>
   <div
     class="drop-zone"
-    :class="{ dragover }"
+    :class="{ dragover, compact }"
     @dragover="onDragOver"
     @dragleave="onDragLeave"
     @drop="onDrop"

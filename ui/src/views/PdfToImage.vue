@@ -82,6 +82,7 @@ async function run() {
 <template>
   <div>
     <FileDropZone
+      :compact="inputs.length > 0"
       title="导入 PDF 文件"
       hint="拖入一个或多个 PDF，或使用下方按钮选择文件。"
       :chips="['多个 PDF', '拖拽导入']"

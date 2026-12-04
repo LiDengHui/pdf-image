@@ -298,6 +298,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="compose-page">
     <FileDropZone
+      :compact="docs.length > 0"
       title="导入两个 PDF 进行页面编辑"
       hint="先拖入主文档，再拖入参考文档；可把参考文档的任意页插入主文档、调整顺序或删除。"
       :chips="['两文档', '插入页面', '删除页面']"

@@ -44,6 +44,7 @@ async function runSplit() {
 <template>
   <div>
     <FileDropZone
+      :compact="splitInputs.length > 0"
       title="导入待拆分 PDF"
       hint="拖入一个或多个 PDF 文件，或使用下方按钮选择。"
       :chips="['多个 PDF', '按页拆分']"

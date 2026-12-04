@@ -1,32 +1,13 @@
 <script setup lang="ts">
-import { ref, provide, onMounted } from "vue";
+import { computed, ref, provide, onMounted } from "vue";
 import { useRoute } from "vue-router";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import {
-  Document,
-  DocumentCopy,
-  Files,
-  Picture,
-  Collection,
-  Crop,
-  Setting,
-  Monitor,
-  Fold,
-  Expand,
-  EditPen,
-  AlarmClock,
-  Calendar,
-  Notebook,
-  MagicStick,
-  Printer,
-  Connection,
-  DocumentAdd,
-} from "@element-plus/icons-vue";
 import zhCn from "element-plus/es/locale/lang/zh-cn";
 import { ElNotification } from "element-plus";
 import { setRouteGuards } from "./router";
-import StatusPanel from "./components/StatusPanel.vue";
+import AppSidebar from "./components/AppSidebar.vue";
+import ActivityBar from "./components/ActivityBar.vue";
 
 export interface ProgressPayload {
   stage: string;
@@ -125,128 +106,42 @@ onMounted(() => {
   );
 });
 
-const menuGroups = [
-  {
-    key: "pdf",
-    label: "PDF 工具",
-    icon: Document,
-    children: [
-      { path: "/pdf/to-image", label: "PDF 转图片", icon: Document },
-      { path: "/pdf/merge", label: "PDF 合并", icon: DocumentCopy },
-      { path: "/pdf/split", label: "PDF 拆分", icon: Files },
-      { path: "/pdf/print", label: "PDF 打印", icon: Printer },
-      { path: "/pdf/compose", label: "PDF 页面编辑", icon: DocumentAdd },
-      { path: "/word/to-pdf", label: "Word 转 PDF", icon: Document },
-    ],
-  },
-  {
-    key: "image",
-    label: "图片工具",
-    icon: Picture,
-    children: [
-      { path: "/image/to-pdf", label: "图片转 PDF", icon: Picture },
-      { path: "/image/merge", label: "图片合并", icon: Collection },
-      { path: "/image/crop", label: "图片裁剪", icon: Crop },
-      { path: "/image/crop2", label: "图片剪裁二", icon: Crop },
-    ],
-  },
-  {
-    key: "markdown",
-    label: "Markdown 工具",
-    icon: EditPen,
-    children: [
-      { path: "/md/to-docx", label: "Markdown 转 Word", icon: EditPen },
-      { path: "/md/to-pdf", label: "Markdown 转 PDF", icon: Printer },
-    ],
-  },
-  {
-    key: "leave",
-    label: "假期管理",
-    icon: Calendar,
-    children: [{ path: "/leave", label: "请假登记", icon: Notebook }],
-  },
-  {
-    key: "system",
-    label: "系统",
-    icon: Setting,
-    children: [
-      { path: "/system", label: "环境配置", icon: Setting },
-      { path: "/system/process", label: "进程管理", icon: Monitor },
-      { path: "/system/schedule", label: "作息时间表", icon: AlarmClock },
-      { path: "/system/network-split", label: "网络分流", icon: Connection },
-    ],
-  },
-  {
-    key: "demo",
-    label: "组件示例",
-    icon: MagicStick,
-    children: [{ path: "/demo/dialog", label: "弹框示例", icon: MagicStick }],
-  },
-];
-
-const menuCollapsed = ref(false);
-// 默认展开全部分组
-const defaultOpeneds = menuGroups.map((g) => g.key);
+const currentLabel = computed(
+  () => (route.meta.label as string | undefined) ?? "工作区",
+);
 </script>
 
 <template>
   <el-config-provider :locale="zhCn" size="small" :z-index="3000">
     <div class="app">
-      <header class="app-header">
-        <h1>dhlr 图形工具</h1>
-        <p class="app-subtitle">PDF 与图片转换工具箱</p>
+      <header class="app-titlebar">
+        <span class="app-name">dhlr</span>
+        <span class="app-divider">/</span>
+        <span class="app-current">{{ currentLabel }}</span>
       </header>
       <div class="app-body">
-        <nav v-scrollbar class="nav-menu" :class="{ collapsed: menuCollapsed }">
-          <div class="nav-toggle">
-            <el-button
-              text
-              :icon="menuCollapsed ? Expand : Fold"
-              @click="menuCollapsed = !menuCollapsed"
-            />
-          </div>
-          <el-menu
-            :default-active="route.path"
-            :default-openeds="defaultOpeneds"
-            router
-            :collapse="menuCollapsed"
-          >
-            <el-sub-menu
-              v-for="group in menuGroups"
-              :key="group.key"
-              :index="group.key"
-            >
-              <template #title>
-                <el-icon><component :is="group.icon" /></el-icon>
-                <span>{{ group.label }}</span>
-              </template>
-              <el-menu-item
-                v-for="item in group.children"
-                :key="item.path"
-                :index="item.path"
-              >
-                <el-icon><component :is="item.icon" /></el-icon>
-                <template #title>{{ item.label }}</template>
-              </el-menu-item>
-            </el-sub-menu>
-          </el-menu>
+        <nav class="app-nav">
+          <AppSidebar />
         </nav>
         <main v-scrollbar class="main-area">
-          <h2 class="page-title">{{ route.meta.label }}</h2>
+          <div class="page-head">
+            <h2 class="page-title">{{ route.meta.label }}</h2>
+            <p v-if="route.meta.desc" class="page-desc">
+              {{ route.meta.desc }}
+            </p>
+          </div>
           <router-view />
         </main>
-        <aside v-scrollbar class="sidebar">
-          <StatusPanel
-            :running="running"
-            :tone="statusTone"
-            :title="statusTitle"
-            :detail="statusDetail"
-            :progress="progress"
-            :logs="logs"
-            :last-output="lastOutput"
-          />
-        </aside>
       </div>
+      <ActivityBar
+        :running="running"
+        :tone="statusTone"
+        :title="statusTitle"
+        :detail="statusDetail"
+        :progress="progress"
+        :logs="logs"
+        :last-output="lastOutput"
+      />
     </div>
   </el-config-provider>
 </template>

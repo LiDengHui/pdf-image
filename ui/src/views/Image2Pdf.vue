@@ -53,6 +53,7 @@ function run() {
 <template>
   <div>
     <FileDropZone
+      :compact="inputs.length > 0"
       title="导入图片素材"
       hint="拖入多张图片，或拖入一个目录。当前列表顺序就是输出页顺序。"
       :chips="['PNG', 'JPG', 'JPEG']"

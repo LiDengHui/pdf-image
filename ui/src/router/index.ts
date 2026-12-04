@@ -1,6 +1,14 @@
 import { createRouter, createWebHashHistory } from "vue-router";
 import type { RouteLocationNormalized } from "vue-router";
 
+declare module "vue-router" {
+  interface RouteMeta {
+    label?: string;
+    group?: string;
+    desc?: string;
+  }
+}
+
 // 路由级代码分割：各视图按需加载，避免打进单个超大 chunk
 const PdfToImage = () => import("../views/PdfToImage.vue");
 const PdfMerge = () => import("../views/PdfMerge.vue");
@@ -27,73 +35,121 @@ export const routes = [
     path: "/pdf/to-image",
     name: "pdf-to-image",
     component: PdfToImage,
-    meta: { label: "PDF 转图片", group: "PDF 工具" },
+    meta: {
+      label: "PDF 转图片",
+      group: "PDF 工具",
+      desc: "把整份 PDF 渲染成网格长图，或按页导出 PNG。",
+    },
   },
   {
     path: "/pdf/merge",
     name: "pdf-merge",
     component: PdfMerge,
-    meta: { label: "PDF 合并", group: "PDF 工具" },
+    meta: {
+      label: "PDF 合并",
+      group: "PDF 工具",
+      desc: "多个 PDF 按列表顺序合并成一个文件。",
+    },
   },
   {
     path: "/pdf/split",
     name: "pdf-split",
     component: PdfSplit,
-    meta: { label: "PDF 拆分", group: "PDF 工具" },
+    meta: {
+      label: "PDF 拆分",
+      group: "PDF 工具",
+      desc: "按页码标记把一个 PDF 拆成多个文件。",
+    },
   },
   {
     path: "/pdf/compose",
     name: "pdf-compose",
     component: PdfCompose,
-    meta: { label: "PDF 页面编辑", group: "PDF 工具" },
+    meta: {
+      label: "PDF 页面编辑",
+      group: "PDF 工具",
+      desc: "两个 PDF 并排浏览，把任意页插入结果、调序或删除，另存为新文件。",
+    },
   },
   {
     path: "/pdf/print",
     name: "pdf-print",
     component: PdfPrint,
-    meta: { label: "PDF 打印", group: "PDF 工具" },
+    meta: {
+      label: "PDF 打印",
+      group: "PDF 工具",
+      desc: "勾选要打印的页，预览确认后只打印选中页。",
+    },
   },
   {
     path: "/image/to-pdf",
     name: "image-to-pdf",
     component: Image2Pdf,
-    meta: { label: "图片转 PDF", group: "图片工具" },
+    meta: {
+      label: "图片转 PDF",
+      group: "图片工具",
+      desc: "多张图片合成一个 PDF，可指定纸张与 DPI。",
+    },
   },
   {
     path: "/image/merge",
     name: "image-merge",
     component: ImageMerge,
-    meta: { label: "图片合并", group: "图片工具" },
+    meta: {
+      label: "图片合并",
+      group: "图片工具",
+      desc: "按顺序把多张图片纵向拼成一张长图。",
+    },
   },
   {
     path: "/image/crop",
     name: "image-crop",
     component: ImageCrop,
-    meta: { label: "图片裁剪", group: "图片工具" },
+    meta: {
+      label: "图片裁剪",
+      group: "图片工具",
+      desc: "按矩形、圆形或椭圆裁剪单张图片。",
+    },
   },
   {
     path: "/image/crop2",
     name: "image-crop2",
     component: ImageCrop2,
-    meta: { label: "图片剪裁二", group: "图片工具" },
+    meta: {
+      label: "图片剪裁二",
+      group: "图片工具",
+      desc: "可视化拖拽选区后再裁剪。",
+    },
   },
   {
     path: "/word/to-pdf",
     name: "word-to-pdf",
     component: Word2Pdf,
-    meta: { label: "Word 转 PDF", group: "PDF 工具" },
+    meta: {
+      label: "Word 转 PDF",
+      group: "文档",
+      desc: "单个或整个目录批量转换，PDF 与源文件同名同目录。",
+    },
   },
   {
     path: "/md/to-docx",
     name: "md-to-docx",
     component: Md2Docx,
-    meta: { label: "Markdown 转 Word", group: "Markdown 工具" },
+    meta: {
+      label: "Markdown 转 Word",
+      group: "文档",
+      desc: "Markdown 转 docx，保留公式与 mermaid 图。",
+    },
   },
   {
     path: "/md/to-pdf",
     name: "md-to-pdf",
     component: Md2Pdf,
-    meta: { label: "Markdown 转 PDF", group: "Markdown 工具" },
+    meta: {
+      label: "Markdown 转 PDF",
+      group: "文档",
+      desc: "Markdown、Word、图片合并排版后输出 PDF。",
+    },
   },
   {
     path: "/system",

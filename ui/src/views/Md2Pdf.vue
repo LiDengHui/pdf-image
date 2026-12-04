@@ -61,6 +61,7 @@ function run() {
 <template>
   <div>
     <FileDropZone
+      :compact="inputs.length > 0"
       title="导入 Markdown / Word / 图片"
       hint="拖入 .md、.docx 或图片，也可以拖入一个目录。当前列表顺序就是 PDF 中的先后顺序。"
       :chips="['Markdown', 'Word', '图片', '合并为一个 PDF']"

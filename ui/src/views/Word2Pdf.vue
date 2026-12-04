@@ -86,6 +86,7 @@ async function convert() {
 <template>
   <div>
     <FileDropZone
+      :compact="inputs.length > 0"
       title="导入 Word 文件或目录"
       hint="支持单个 .docx、多个 .docx，或一个目录批量转换。"
       :chips="['单个转换', '目录批量', '同名同目录输出']"
