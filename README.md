@@ -2,6 +2,16 @@
 
 Cross-platform Rust CLI for PDF and image conversion utilities.
 
+## Screenshots
+
+Desktop GUI (macOS-light redesign):
+
+| PDF 转图片 | PDF 打印 | PDF 页面编辑 | Word 转 PDF |
+|---|---|---|---|
+| ![PDF to image](docs/images/v2-pdf-to-image.png) | ![PDF print](docs/images/v2-pdf-print.png) | ![PDF compose](docs/images/v2-pdf-compose.png) | ![Word to PDF](docs/images/v2-word-to-pdf.png) |
+
+Design rationale: [`docs/ui-redesign.md`](docs/ui-redesign.md).
+
 ## Features
 
 - `Word 转 PDF` (GUI, `/word/to-pdf`, CLI `dhlr word2pdf`): convert one `.docx`, several `.docx`, or every `.docx` in a directory. Each file gets its own PDF **in the same folder with the same name** (`report.docx` → `report.pdf`); nothing is merged. `--skip-existing` keeps existing PDFs untouched.

@@ -90,6 +90,20 @@
 
 保留不动：所有业务逻辑、Tauri 命令、PDF/图片/Word 处理链路，确保功能零回归。
 
+## 六点五、效果截图
+
+截图位于 `docs/images/`：
+
+| 文件 | 内容 |
+|---|---|
+| `pdf-to-image.png` | 旧版「PDF 转图片」 |
+| `pdf-print.png` | 旧版「PDF 打印」 |
+| `pdf-compose.png` | 旧版「PDF 页面编辑」 |
+| `v2-pdf-to-image.png` | 新版「PDF 转图片」 |
+| `v2-pdf-print.png` | 新版「PDF 打印」 |
+| `v2-pdf-compose.png` | 新版「PDF 页面编辑」 |
+| `v2-word-to-pdf.png` | 新版「Word 转 PDF」 |
+
 ## 七、后续建议（未实施）
 
 - 把「页面编辑」的左右双栏在窄窗口下改为上下堆叠（容器查询）
