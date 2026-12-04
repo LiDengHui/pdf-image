@@ -471,101 +471,103 @@ onBeforeUnmount(() => {
     </el-card>
 
     <el-card v-if="pageCount" shadow="never" class="form-card">
-      <div class="workspace">
-        <div class="list-pane">
-          <div class="list-head">
-            <span class="muted-text">
-              共 {{ pageCount }} 页，已选 {{ selectedCount }} 页
-            </span>
-            <div class="list-actions">
-              <el-button text size="small" @click="selectAll">全选</el-button>
-              <el-button text size="small" @click="selectParity(true)"
-                >奇数页</el-button
-              >
-              <el-button text size="small" @click="selectParity(false)"
-                >偶数页</el-button
-              >
-              <el-button text size="small" @click="clearSelection"
-                >清空</el-button
-              >
+      <div class="print-workspace-wrap">
+        <div class="workspace">
+          <div class="list-pane">
+            <div class="list-head">
+              <span class="muted-text">
+                共 {{ pageCount }} 页，已选 {{ selectedCount }} 页
+              </span>
+              <div class="list-actions">
+                <el-button text size="small" @click="selectAll">全选</el-button>
+                <el-button text size="small" @click="selectParity(true)"
+                  >奇数页</el-button
+                >
+                <el-button text size="small" @click="selectParity(false)"
+                  >偶数页</el-button
+                >
+                <el-button text size="small" @click="clearSelection"
+                  >清空</el-button
+                >
+              </div>
             </div>
-          </div>
-          <div ref="gridBox" class="thumb-grid" @scroll="onScroll">
-            <div :style="{ height: `${gridHeight}px`, position: 'relative' }">
-              <div
-                class="thumb-window"
-                :style="{
-                  position: 'absolute',
-                  left: 0,
-                  right: 0,
-                  top: `${firstVisibleRow * rowHeight}px`,
-                }"
-              >
-                <PageThumb
-                  v-for="page in visiblePages"
-                  :key="page"
-                  :page="page"
-                  :selected="selected.has(page)"
-                  :aspect="aspectOf(page)"
-                  :src="thumbs.get(page) || ''"
-                  :loading="thumbInFlight.has(page)"
-                  @toggle="togglePage"
-                  @preview="ensurePreview"
-                />
+            <div ref="gridBox" class="thumb-grid" @scroll="onScroll">
+              <div :style="{ height: `${gridHeight}px`, position: 'relative' }">
+                <div
+                  class="thumb-window"
+                  :style="{
+                    position: 'absolute',
+                    left: 0,
+                    right: 0,
+                    top: `${firstVisibleRow * rowHeight}px`,
+                  }"
+                >
+                  <PageThumb
+                    v-for="page in visiblePages"
+                    :key="page"
+                    :page="page"
+                    :selected="selected.has(page)"
+                    :aspect="aspectOf(page)"
+                    :src="thumbs.get(page) || ''"
+                    :loading="thumbInFlight.has(page)"
+                    @toggle="togglePage"
+                    @preview="ensurePreview"
+                  />
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <div class="preview-pane">
-          <div class="preview-head">
-            <div class="preview-nav">
-              <el-button
-                text
-                :icon="RefreshLeft"
-                :disabled="previewPage <= 1"
-                @click="goPreview(-1)"
-              />
-              <span class="preview-title"
-                >第 {{ previewPage }} / {{ pageCount }} 页</span
-              >
-              <el-button
-                text
-                :icon="RefreshRight"
-                :disabled="previewPage >= pageCount"
-                @click="goPreview(1)"
-              />
+          <div class="preview-pane">
+            <div class="preview-head">
+              <div class="preview-nav">
+                <el-button
+                  text
+                  :icon="RefreshLeft"
+                  :disabled="previewPage <= 1"
+                  @click="goPreview(-1)"
+                />
+                <span class="preview-title"
+                  >第 {{ previewPage }} / {{ pageCount }} 页</span
+                >
+                <el-button
+                  text
+                  :icon="RefreshRight"
+                  :disabled="previewPage >= pageCount"
+                  @click="goPreview(1)"
+                />
+              </div>
+              <div class="preview-nav">
+                <el-button
+                  text
+                  :icon="ZoomOut"
+                  :disabled="previewZoom <= 1"
+                  @click="zoom(-0.25)"
+                />
+                <span class="muted-text"
+                  >{{ Math.round(previewZoom * 100) }}%</span
+                >
+                <el-button
+                  text
+                  :icon="ZoomIn"
+                  :disabled="previewZoom >= 3"
+                  @click="zoom(0.25)"
+                />
+              </div>
             </div>
-            <div class="preview-nav">
-              <el-button
-                text
-                :icon="ZoomOut"
-                :disabled="previewZoom <= 1"
-                @click="zoom(-0.25)"
+            <div
+              ref="previewBox"
+              v-loading="previewLoading"
+              class="preview-canvas"
+            >
+              <img
+                v-if="previewSrc"
+                :src="previewSrc"
+                :style="{ width: `${previewZoom * 100}%` }"
+                alt=""
               />
-              <span class="muted-text"
-                >{{ Math.round(previewZoom * 100) }}%</span
-              >
-              <el-button
-                text
-                :icon="ZoomIn"
-                :disabled="previewZoom >= 3"
-                @click="zoom(0.25)"
-              />
+              <div v-else class="muted-text">选择左侧缩略图查看完整页面</div>
             </div>
-          </div>
-          <div
-            ref="previewBox"
-            v-loading="previewLoading"
-            class="preview-canvas"
-          >
-            <img
-              v-if="previewSrc"
-              :src="previewSrc"
-              :style="{ width: `${previewZoom * 100}%` }"
-              alt=""
-            />
-            <div v-else class="muted-text">选择左侧缩略图查看完整页面</div>
           </div>
         </div>
       </div>
@@ -618,10 +620,33 @@ onBeforeUnmount(() => {
   color: var(--muted);
   font-size: var(--font-sm);
 }
+.print-workspace-wrap {
+  container-type: inline-size;
+  container-name: viewport-workspace;
+}
 .workspace {
   display: flex;
   gap: 12px;
   min-height: 520px;
+}
+
+/* 由容器自身宽度决定列数，而不是窗口宽度：嵌进窄区域也能正确堆叠 */
+@container viewport-workspace (max-width: 720px) {
+  .workspace {
+    flex-direction: column;
+    min-height: 0;
+  }
+  .list-pane,
+  .preview-pane {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .thumb-grid {
+    max-height: 320px;
+  }
+  .preview-canvas {
+    min-height: 300px;
+  }
 }
 .list-pane {
   flex: 1 1 60%;

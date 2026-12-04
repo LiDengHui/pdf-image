@@ -24,6 +24,7 @@ import {
   appearance,
   cycleAppearance,
 } from "./utils/appearance";
+import { chrome } from "./utils/platform";
 
 export interface ProgressPayload {
   stage: string;
@@ -100,7 +101,7 @@ onMounted(() => {
 <template>
   <el-config-provider :locale="zhCn" size="small" :z-index="3000">
     <div class="app">
-      <header class="app-titlebar">
+      <header class="app-titlebar" :class="`titlebar-${chrome}`">
         <span class="app-name">dhlr</span>
         <span class="app-divider">/</span>
         <span class="app-current">{{ currentLabel }}</span>

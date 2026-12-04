@@ -471,6 +471,18 @@ onBeforeUnmount(() => {
 .doc-row {
   display: flex;
   gap: 12px;
+  container-type: inline-size;
+  container-name: docrow;
+}
+
+@container docrow (max-width: 680px) {
+  .doc-row {
+    flex-direction: column;
+  }
+  .doc-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    max-height: 200px;
+  }
 }
 .doc-card {
   flex: 1;
@@ -518,6 +530,8 @@ onBeforeUnmount(() => {
   gap: 6px;
 }
 .order-grid {
+  container-type: inline-size;
+  container-name: ordergrid;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
   gap: 10px;
