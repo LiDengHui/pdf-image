@@ -21,7 +21,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from "@element-plus/icons-vue";
-import PageThumb from "../components/PageThumb.vue";
+import VirtualPageList from "../components/VirtualPageList.vue";
 import { useSessionState } from "../utils/sessionState";
 
 interface PageSizeDto {
@@ -106,7 +106,11 @@ function panelThumbSrc(doc: number, page: number) {
 
 function aspectOf(item: OrderItem) {
   if (item.kind === "image") return 1.414;
-  const size = docs.value[item.doc]?.sizes[item.page - 1];
+  return panelAspect(item.doc, item.page);
+}
+
+function panelAspect(doc: number, page: number) {
+  const size = docs.value[doc]?.sizes[page - 1];
   return size?.width ? size.height / size.width : 1.414;
 }
 
@@ -180,6 +184,11 @@ async function ensureThumb(doc: number, page: number) {
   } finally {
     inFlight.delete(key);
   }
+}
+
+/** 虚拟列表只渲染可见页，缩略图也按可见范围按需加载。 */
+function onVisiblePages(doc: number, pages: number[]) {
+  for (const page of pages) void ensureThumb(doc, page);
 }
 
 function addPage(doc: number, page: number) {
@@ -369,7 +378,7 @@ function onPanelDragOver(index: number, event: DragEvent) {
   panelHover.value = index;
 }
 
-function onThumbDragStart(event: DragEvent, doc: number, page: number) {
+function onThumbDragStart(doc: number, page: number, event: DragEvent) {
   draggingThumb.value = { doc, page };
   if (event.dataTransfer) {
     event.dataTransfer.effectAllowed = "copy";
@@ -530,28 +539,20 @@ onBeforeUnmount(() => {
           <span>拖入 PDF 或图片到这里</span>
           <span class="doc-empty-sub">或点上方「选择 PDF」</span>
         </div>
-        <div v-else class="doc-grid">
-          <div
-            v-for="page in docs[index].sizes.length"
-            :key="page"
-            class="doc-thumb-wrap"
-            draggable="true"
-            @dragstart="onThumbDragStart($event, index, page)"
-            @dragend="onThumbDragEnd"
-          >
-            <PageThumb
-              :page="page"
-              :selected="false"
-              :aspect="aspectOf({ id: -1, kind: 'pdf', doc: index, page })"
-              :src="panelThumbSrc(index, page)"
-              :loading="false"
-              @toggle="() => addPage(index, page)"
-              @preview="
-                () => previewItem({ id: -1, kind: 'pdf', doc: index, page })
-              "
-            />
-          </div>
-        </div>
+        <VirtualPageList
+          v-else
+          :doc="index"
+          :sizes="docs[index].sizes"
+          :thumb-src="panelThumbSrc"
+          :aspect="panelAspect"
+          @add="addPage"
+          @preview="
+            (doc, page) => previewItem({ id: -1, kind: 'pdf', doc, page })
+          "
+          @drag-start="onThumbDragStart"
+          @drag-end="onThumbDragEnd"
+          @visible="onVisiblePages"
+        />
       </el-card>
     </div>
 
@@ -747,34 +748,9 @@ onBeforeUnmount(() => {
   font-size: var(--font-xs);
   color: var(--faint);
 }
-.doc-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  max-height: 300px;
-  overflow-y: auto;
-  padding: 4px;
-  background: var(--surface-subtle);
-  border-radius: var(--radius-md);
-}
-.doc-thumb-wrap {
-  cursor: grab;
-  border-radius: var(--radius-md);
-}
-.doc-thumb-wrap:active {
-  cursor: grabbing;
-  opacity: 0.6;
-}
-.doc-thumb-wrap:hover {
-  box-shadow: 0 0 0 2px var(--accent-soft);
-}
 @container docrow (max-width: 680px) {
   .doc-row {
     flex-direction: column;
-  }
-  .doc-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    max-height: 200px;
   }
 }
 .order-head {

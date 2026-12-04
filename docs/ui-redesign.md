@@ -230,6 +230,24 @@ compose: load pdf FAILED {"error":"couldn't parse input: invalid file trailer"}
 回归测试：`page_sizes_falls_back_to_pdfium_when_lopdf_rejects_trailer`
 与 `compose_pages_reports_unsupported_source_format_clearly`。
 
+## 六点十七、大文档虚拟滚动
+
+用户拖入 1000 页 PDF 后，左右面板原本用 `v-for` 一次渲染全部缩略图，容易卡顿。
+
+改为 `VirtualPageList.vue`：
+- 左右面板各 **1 列**，行高 172px，视口 480px，前后各缓冲 3 行；
+- 只渲染可见区间，用 `transform: translateY(offsetTop)` 定位，
+  spacer 高度 = 页数 × 行高，滚动条比例与真实文档一致；
+- `scrollTop` 钳制到 `totalHeight - viewportHeight`，避免滚过头时算出越界索引；
+- 视口高度用 `ResizeObserver` 跟随，容器查询窄屏时自动堆叠；
+- 每次可见区间变化 emit `visible(doc, pages)`，只对这些页调 `pdf_print_render_page`，
+  缩略图不入队全量渲染。
+
+实测（独立挂载 1000 页）：
+- 初始 **6 行**，spacer `172000px`
+- 滚到底 **9 行**，页码 986–994
+- DOM 节点数与页数无关
+
 ## 七、后续建议（未实施）
 
 - 把「页面编辑」的左右双栏在窄窗口下改为上下堆叠（容器查询）
