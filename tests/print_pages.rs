@@ -326,3 +326,88 @@ fn cancel_stops_batch_conversion_between_items() {
 
     assert_eq!(processed, 1, "cancellation must stop before the next item");
 }
+
+#[test]
+fn compose_pages_accepts_image_page_in_order() {
+    use pdf_to_image::print::{ComposeItem, compose_items};
+    use std::process::Command;
+
+    let temp = tempdir().expect("temp dir");
+    let primary = write_fixture_pdf(temp.path(), "p", &[(100.0, 100.0), (200.0, 100.0)]);
+    let image = temp.path().join("shot.png");
+    // 用系统 python 生成一张合法的 4x4 PNG，避免手写字节 CRC 出错
+    let script = r#"
+import struct, zlib
+w=h=4
+raw=b''.join(b'\x00'+bytes([255,0,0,255])*w for _ in range(h))
+def chunk(t,d): return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
+png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b'')
+open(__import__('sys').argv[1],'wb').write(png)
+"#;
+    let status = Command::new("python3")
+        .args(["-c", script, image.to_str().unwrap()])
+        .status()
+        .expect("python3 available");
+    assert!(status.success());
+    let out = temp.path().join("out.pdf");
+
+    compose_items(
+        &primary,
+        &[],
+        &[
+            ComposeItem::Pdf(PageRef { doc: 0, page: 1 }),
+            ComposeItem::Image(image.clone()),
+            ComposeItem::Pdf(PageRef { doc: 0, page: 2 }),
+        ],
+        &out,
+    )
+    .unwrap();
+
+    let sizes = page_sizes(&out).unwrap();
+    assert_eq!(sizes.len(), 3, "image must become a page");
+    assert_eq!(sizes[0].width, 100.0);
+    assert_eq!(sizes[2].width, 200.0);
+}
+
+#[test]
+fn compose_items_inserts_multiple_images_at_requested_position() {
+    use pdf_to_image::print::{ComposeItem, compose_items};
+    use std::process::Command;
+
+    let temp = tempdir().expect("temp dir");
+    let primary = write_fixture_pdf(temp.path(), "p", &[(100.0, 100.0), (200.0, 100.0)]);
+    let a = temp.path().join("a.png");
+    let b = temp.path().join("b.png");
+    let script = r#"
+import struct, zlib, sys
+w=h=4
+raw=b''.join(b'\x00'+bytes([0,0,255,255])*w for _ in range(h))
+def c(t,d): return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
+png=b'\x89PNG\r\n\x1a\n'+c(b'IHDR',struct.pack('>IIBBBBB',w,h,8,6,0,0,0))+c(b'IDAT',zlib.compress(raw))+c(b'IEND',b'')
+for p in sys.argv[1:]: open(p,'wb').write(png)
+"#;
+    assert!(Command::new("python3")
+        .args(["-c", script, a.to_str().unwrap(), b.to_str().unwrap()])
+        .status()
+        .unwrap()
+        .success());
+    let out = temp.path().join("out.pdf");
+
+    compose_items(
+        &primary,
+        &[],
+        &[
+            ComposeItem::Pdf(PageRef { doc: 0, page: 1 }),
+            ComposeItem::Image(a),
+            ComposeItem::Image(b),
+            ComposeItem::Pdf(PageRef { doc: 0, page: 2 }),
+        ],
+        &out,
+    )
+    .unwrap();
+
+    let sizes = page_sizes(&out).unwrap();
+    assert_eq!(sizes.len(), 4);
+    assert_eq!(sizes[0].width, 100.0);
+    assert_eq!(sizes[3].width, 200.0);
+}

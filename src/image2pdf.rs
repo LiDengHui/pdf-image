@@ -164,7 +164,7 @@ fn ensure_output_parent(output: &Path) -> Result<()> {
     Ok(())
 }
 
-fn page_layout_for(
+pub(crate) fn page_layout_for(
     raw_image: &RawImage,
     dpi: f32,
     page_size: ImagePdfPageSize,
@@ -211,7 +211,7 @@ fn page_layout_for(
     }
 }
 
-fn is_supported_image(path: &Path) -> bool {
+pub(crate) fn is_supported_image(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
         .map(|extension| {

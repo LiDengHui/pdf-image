@@ -15,7 +15,7 @@ Design rationale: [`docs/ui-redesign.md`](docs/ui-redesign.md).
 ## Features
 
 - `Word 转 PDF` (GUI, `/word/to-pdf`, CLI `dhlr word2pdf`): convert one `.docx`, several `.docx`, or every `.docx` in a directory. Each file gets its own PDF **in the same folder with the same name** (`report.docx` → `report.pdf`); nothing is merged. `--skip-existing` keeps existing PDFs untouched.
-- `PDF 页面编辑` (GUI, `/pdf/compose`) shows two PDFs side by side, lets you preview any page, insert single or multiple pages from either document into the result in any order, delete pages, and save a new PDF.
+- `PDF 页面编辑` (GUI, `/pdf/compose`) shows two **equal** panels (左文档 / 右文档). Drop a PDF or PNG/JPG into either panel using the native Tauri file drag; drag thumbnails between panels, insert pages into the result, reorder or delete them, and save a new PDF.
 - `print` opens the PDF print workspace: per-page thumbnails, page selection, full-page preview, and printing only the selected pages.
 - `p2i` converts a PDF into one grid PNG or per-page PNG files.
 - `i2p` merges images into a single PDF.

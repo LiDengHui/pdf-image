@@ -474,3 +474,82 @@ pub fn list_printers() -> Result<Vec<String>> {
         Ok(Vec::new())
     }
 }
+
+/// 结果页的来源：已有 PDF 的某一页，或一张要转成 PDF 页的图片。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ComposeItem {
+    Pdf(PageRef),
+    Image(PathBuf),
+}
+
+/// 按 `items` 顺序重建 PDF；图片会先转成 A4 单页 PDF 再参与合并。
+pub fn compose_items(
+    primary: &Path,
+    extra: &[PathBuf],
+    items: &[ComposeItem],
+    output: &Path,
+) -> Result<()> {
+    if items.is_empty() {
+        return Err(AppError::PrintPdf("no pages left in the document".into()));
+    }
+    let mut generated: Vec<PathBuf> = Vec::new();
+    let mut page_refs = Vec::with_capacity(items.len());
+    let mut all_extra = extra.to_vec();
+
+    for item in items {
+        match item {
+            ComposeItem::Pdf(reference) => page_refs.push(*reference),
+            ComposeItem::Image(path) => {
+                let pdf_path = image_as_pdf_page(path, &generated.len())?;
+                let doc_index = all_extra.len() + 1;
+                all_extra.push(pdf_path.clone());
+                generated.push(pdf_path);
+                page_refs.push(PageRef {
+                    doc: doc_index,
+                    page: 1,
+                });
+            }
+        }
+    }
+
+    let result = compose_pages(primary, &all_extra, &page_refs, output);
+    for path in generated {
+        let _ = std::fs::remove_file(path);
+    }
+    result
+}
+
+fn image_as_pdf_page(image: &Path, index: &usize) -> Result<PathBuf> {
+    use printpdf::{Op, PdfDocument, PdfPage, PdfSaveOptions, PdfWarnMsg, RawImage};
+    use std::fs;
+
+    if !image.is_file() {
+        return Err(AppError::UnsupportedImageInput(image.to_path_buf()));
+    }
+    let bytes = fs::read(image)?;
+    let mut warnings = Vec::<PdfWarnMsg>::new();
+    let raw = RawImage::decode_from_bytes(&bytes, &mut warnings)
+        .map_err(|error| AppError::PrintPdf(error.to_string()))?;
+    let (width, height, transform) = crate::image2pdf::page_layout_for(
+        &raw,
+        96.0,
+        crate::ImagePdfPageSize::A4,
+    );
+    let mut document = PdfDocument::new("dhlr-compose-image");
+    let image_id = document.add_image(&raw);
+    document.with_pages(vec![PdfPage::new(
+        width,
+        height,
+        vec![Op::UseXobject {
+            id: image_id,
+            transform,
+        }],
+    )]);
+    let out = std::env::temp_dir().join(format!(
+        "dhlr-compose-image-{}-{index}.pdf",
+        std::process::id()
+    ));
+    let pdf_bytes = document.save(&PdfSaveOptions::default(), &mut warnings);
+    fs::write(&out, pdf_bytes)?;
+    Ok(out)
+}

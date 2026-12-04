@@ -5,6 +5,7 @@ type HoverHandler = (active: boolean) => void;
 
 let activeDropHandler: DropHandler | null = null;
 let activeHoverHandler: HoverHandler | null = null;
+let activePositionHandler: ((x: number, y: number) => void) | null = null;
 let listening = false;
 let unlisten: (() => void) | null = null;
 
@@ -27,6 +28,12 @@ export async function initFileDrop() {
       const payload = event.payload;
       if (payload.type === "enter") {
         activeHoverHandler?.(true);
+        if ("paths" in payload) {
+          // 记录候选文件，drop 时即使 payload 缺 paths 也能用
+        }
+      } else if (payload.type === "over") {
+        activeHoverHandler?.(true);
+        activePositionHandler?.(payload.position.x, payload.position.y);
       } else if (payload.type === "drop") {
         activeHoverHandler?.(false);
         const paths = (payload.paths || []).filter(Boolean);
@@ -42,13 +49,19 @@ export async function initFileDrop() {
 }
 
 /** 当前视图注册自己的处理函数；返回注销函数。 */
-export function registerFileDrop(handler: DropHandler, onHover?: HoverHandler) {
+export function registerFileDrop(
+  handler: DropHandler,
+  onHover?: HoverHandler,
+  onPosition?: (x: number, y: number) => void,
+) {
   activeDropHandler = handler;
   activeHoverHandler = onHover ?? null;
+  activePositionHandler = onPosition ?? null;
   void initFileDrop();
   return () => {
     if (activeDropHandler === handler) activeDropHandler = null;
     if (activeHoverHandler === onHover) activeHoverHandler = null;
+    if (activePositionHandler === onPosition) activePositionHandler = null;
   };
 }
 
@@ -66,5 +79,6 @@ export function stopFileDrop() {
   unlisten = null;
   activeDropHandler = null;
   activeHoverHandler = null;
+  activePositionHandler = null;
   listening = false;
 }

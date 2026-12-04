@@ -3,7 +3,7 @@ import { UploadFilled } from "@element-plus/icons-vue";
 import { onBeforeUnmount, ref } from "vue";
 import { pathsFromDataTransfer, registerFileDrop } from "../utils/fileDrop";
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     title: string;
     hint: string;
@@ -28,14 +28,17 @@ function handlePaths(paths: string[]) {
 }
 
 // 全局 Tauri 拖放：拿到真实路径后交给本组件所在页面
-const dispose = registerFileDrop(
-  (paths) => handlePaths(paths),
-  (active) => {
-    dragover.value = active;
-  },
-);
+let dispose: (() => void) | null = null;
+if (!props.external) {
+  dispose = registerFileDrop(
+    (paths) => handlePaths(paths),
+    (active) => {
+      dragover.value = active;
+    },
+  );
+}
 
-onBeforeUnmount(dispose);
+onBeforeUnmount(() => dispose?.());
 
 // DOM 兜底：浏览器预览或宿主直接提供 file.path 的环境
 function onDragOver(event: DragEvent) {

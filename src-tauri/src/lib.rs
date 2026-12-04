@@ -172,8 +172,17 @@ pub struct Word2PdfResultDto {
 pub struct PdfComposePayload {
     pub primary: String,
     pub extra: Vec<String>,
-    pub order: Vec<PdfPageRefPayload>,
+    pub order: Vec<PdfComposeItemPayload>,
     pub output: String,
+}
+
+#[derive(serde::Deserialize, Debug)]
+#[serde(tag = "kind")]
+pub enum PdfComposeItemPayload {
+    #[serde(rename = "pdf")]
+    Pdf { doc: usize, page: u32 },
+    #[serde(rename = "image")]
+    Image { path: String },
 }
 
 #[derive(serde::Deserialize, Debug)]
@@ -395,12 +404,18 @@ async fn pdf_compose(payload: PdfComposePayload) -> Result<(), String> {
         let order = payload
             .order
             .into_iter()
-            .map(|item| pdf_to_image::print::PageRef {
-                doc: item.doc,
-                page: item.page,
+            .map(|item| match item {
+                PdfComposeItemPayload::Pdf { doc, page } => {
+                    pdf_to_image::print::ComposeItem::Pdf(
+                        pdf_to_image::print::PageRef { doc, page },
+                    )
+                }
+                PdfComposeItemPayload::Image { path } => {
+                    pdf_to_image::print::ComposeItem::Image(PathBuf::from(path))
+                }
             })
             .collect::<Vec<_>>();
-        pdf_to_image::print::compose_pages(
+        pdf_to_image::print::compose_items(
             std::path::Path::new(&payload.primary),
             &payload
                 .extra
