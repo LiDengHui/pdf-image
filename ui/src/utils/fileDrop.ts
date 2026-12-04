@@ -1,7 +1,10 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 const DND_LOG = "[dnd]";
-type DropHandler = (paths: string[]) => void;
+type DropHandler = (
+  paths: string[],
+  position?: { x: number; y: number },
+) => void;
 type HoverHandler = (active: boolean) => void;
 type PositionHandler = (x: number, y: number) => void;
 type LogFn = (message: string, data?: unknown) => void;
@@ -72,11 +75,26 @@ export async function initFileDrop() {
         reg.hover?.(true);
         reg.position?.(payload.position.x, payload.position.y);
       } else if (payload.type === "drop") {
-        reg.hover?.(false);
+        // 注意：不要再调用 hover(false)；它会清掉 Compose 的落点状态。
         const paths = (payload.paths || []).filter(Boolean);
         log("dispatch drop", { key: reg.label, paths });
-        if (paths.length) reg.drop(paths);
-        else log("drop ignored: empty paths");
+        if (paths.length) {
+          try {
+            log("calling handler", {
+              key: reg.label,
+              position: "position" in payload ? payload.position : undefined,
+            });
+            reg.drop(
+              paths,
+              "position" in payload
+                ? { x: payload.position.x, y: payload.position.y }
+                : undefined,
+            );
+            log("handler returned", { key: reg.label });
+          } catch (error) {
+            log("handler THREW", { key: reg.label, error: String(error) });
+          }
+        } else log("drop ignored: empty paths");
       } else if (payload.type === "leave") {
         reg.hover?.(false);
       }

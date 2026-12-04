@@ -146,6 +146,13 @@ async function loadDoc(index: number, path: string) {
     }
     void ensureThumb(index, 1);
   } catch (error) {
+    pushDndLog("compose: load pdf FAILED", { path, error: String(error) });
+    void import("@tauri-apps/api/core").then(({ invoke }) =>
+      invoke("dnd_log", {
+        message: "compose: load pdf FAILED",
+        data: { path, error: String(error) },
+      }),
+    );
     ElMessage.error(String(error));
   } finally {
     busy.value = false;
@@ -374,11 +381,24 @@ function onThumbDragEnd() {
   draggingThumb.value = null;
 }
 
-function handleGlobalDrop(paths: string[]) {
-  const targetPanel = panelHover.value;
+function handleGlobalDrop(
+  paths: string[],
+  position?: { x: number; y: number },
+) {
+  // 直接走 Rust 日志通道，绕过 UI logger，确认处理器确实进入
+  void import("@tauri-apps/api/core").then(({ invoke }) =>
+    invoke("dnd_log", {
+      message: "compose: handleGlobalDrop ENTER",
+      data: { paths },
+    }),
+  );
+  const targetPanel = position
+    ? panelFromPosition(position.x, position.y)
+    : panelHover.value;
   pushDndLog("compose: drop received", {
     paths,
     targetPanel,
+    position,
     dropIndex: dropIndex.value,
     hasThumb: !!draggingThumb.value,
   });
@@ -434,7 +454,7 @@ function handleGlobalDrop(paths: string[]) {
 
 const disposeDrop = registerFileDrop(
   "/pdf/compose",
-  (paths) => handleGlobalDrop(paths),
+  (paths, position) => handleGlobalDrop(paths, position),
   (active) => {
     if (!active) {
       panelHover.value = null;
