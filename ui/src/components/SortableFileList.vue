@@ -55,54 +55,60 @@ function isImage(path: string) {
 </script>
 
 <template>
-  <el-empty
-    v-if="modelValue.length === 0"
-    description="尚未添加文件，拖入文件或使用上方按钮添加"
-    :image-size="72"
-  />
-  <template v-else>
-    <div class="file-list-hint">
-      已选择 {{ modelValue.length }} 项，可拖拽左侧手柄调整顺序。
-    </div>
-    <div class="file-list">
-      <div
-        v-for="(path, index) in modelValue"
-        :key="path + index"
-        class="file-item"
-        draggable="true"
-        :class="{ dragging: dragIndex === index }"
-        @dragstart="onDragStart(index)"
-        @dragend="onDragEnd"
-        @dragover="onDragOver($event, index)"
-      >
-        <el-icon class="file-handle"><Rank /></el-icon>
-        <div class="file-preview">
-          <img v-if="isImage(path)" :src="convertFileSrc(path)" alt="preview" />
-          <span v-else>{{
-            path.split(".").pop()?.toUpperCase() || "FILE"
-          }}</span>
-        </div>
-        <div class="file-info">
-          <div class="file-name">{{ path.split(/[\\/]/).pop() }}</div>
-          <div class="file-path">{{ path }}</div>
-        </div>
-        <div class="file-actions">
-          <el-button size="small" :icon="Top" circle @click="moveUp(index)" />
-          <el-button
-            size="small"
-            :icon="Bottom"
-            circle
-            @click="moveDown(index)"
-          />
-          <el-button
-            size="small"
-            type="danger"
-            :icon="Delete"
-            circle
-            @click="remove(index)"
-          />
+  <div class="sortable-file-list">
+    <el-empty
+      v-if="modelValue.length === 0"
+      description="尚未添加文件，拖入文件或使用上方按钮添加"
+      :image-size="72"
+    />
+    <template v-else>
+      <div class="file-list-hint">
+        已选择 {{ modelValue.length }} 项，可拖拽左侧手柄调整顺序。
+      </div>
+      <div class="file-list">
+        <div
+          v-for="(path, index) in modelValue"
+          :key="path + index"
+          class="file-item"
+          draggable="true"
+          :class="{ dragging: dragIndex === index }"
+          @dragstart="onDragStart(index)"
+          @dragend="onDragEnd"
+          @dragover="onDragOver($event, index)"
+        >
+          <el-icon class="file-handle"><Rank /></el-icon>
+          <div class="file-preview">
+            <img
+              v-if="isImage(path)"
+              :src="convertFileSrc(path)"
+              alt="preview"
+            />
+            <span v-else>{{
+              path.split(".").pop()?.toUpperCase() || "FILE"
+            }}</span>
+          </div>
+          <div class="file-info">
+            <div class="file-name">{{ path.split(/[\\/]/).pop() }}</div>
+            <div class="file-path">{{ path }}</div>
+          </div>
+          <div class="file-actions">
+            <el-button size="small" :icon="Top" circle @click="moveUp(index)" />
+            <el-button
+              size="small"
+              :icon="Bottom"
+              circle
+              @click="moveDown(index)"
+            />
+            <el-button
+              size="small"
+              type="danger"
+              :icon="Delete"
+              circle
+              @click="remove(index)"
+            />
+          </div>
         </div>
       </div>
-    </div>
-  </template>
+    </template>
+  </div>
 </template>

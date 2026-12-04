@@ -51,7 +51,7 @@ function runMerge() {
 <template>
   <div>
     <FileDropZone
-      :compact="inputs.length > 0"
+      :compact="mergeInputs.length > 0"
       title="导入待拼接图片"
       hint="拖入多张图片，或拖入一个目录。列表顺序将直接决定拼接顺序。"
       :chips="['PNG', 'JPG', 'JPEG']"

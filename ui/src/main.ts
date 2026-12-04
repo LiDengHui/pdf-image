@@ -1,9 +1,7 @@
 import { createApp } from "vue";
 import App from "./App.vue";
 import router from "./router";
-import { vScrollbar } from "./utils/scrollbar";
 import { DialogPlugin } from "./utils/dialog/plugin";
-import "overlayscrollbars/overlayscrollbars.css";
 import "./style.css";
 
 function showFatal(message: string) {
@@ -25,11 +23,7 @@ window.addEventListener("unhandledrejection", (event) => {
 });
 
 try {
-  createApp(App)
-    .use(router)
-    .use(DialogPlugin)
-    .directive("scrollbar", vScrollbar)
-    .mount("#app");
+  createApp(App).use(router).use(DialogPlugin).mount("#app");
 } catch (error) {
   showFatal(String(error));
 }

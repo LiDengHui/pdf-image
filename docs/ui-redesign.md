@@ -164,6 +164,24 @@
 - **轻提示**：`useHandoffNotice` 在目标页挂载时读一次标记并立即删除，提示「已从首页带入 N 个文件」，避免列表凭空出现。
 - **页面编辑特例**：`pdfCompose.pending` 支持一次带两个 PDF，首页选中的前两个分别作为主文档与参考文档自动载入。
 
+## 六点十三、可用性走查与两处真实缺陷修复
+
+用 Chrome DevTools Protocol 驱动真实点击、真实按键走查 17 条路由，发现并修复：
+
+1. **`overlayscrollbars` 接管路由容器导致整页空白**
+   `v-scrollbar` 挂在 `.main-area` 上时，OverlayScrollbars 会把 Vue 管理的子节点搬进自己的 viewport，
+   路由切换时 Vue 找不到原父节点，抛 `Cannot read properties of null (reading 'parentNode')`，
+   表现为「切页后只剩标题、内容全消失」。
+   修复：移除该指令与依赖用法（`ui/src/utils/scrollbar.ts`、`StatusPanel.vue` 一并删除），
+   主区改用 CSS 细滚动条——视觉一致，且不会与 Vue 的 patch 冲突。
+
+2. **`ImageMerge` 页整页空白**
+   `:compact="inputs.length > 0"` 引用了不存在的 `inputs`（该页变量名是 `mergeInputs`），
+   模板渲染直接抛错。修复后该页正常显示导入区与卡片。
+
+走查结论（修复后，生产构建、17 条路由）：全部正常渲染、无控制台异常；
+侧栏点击、⌘K 搜索并回车跳转、Esc 关闭、收藏、深浅色切换均按预期工作。
+
 ## 七、后续建议（未实施）
 
 - 把「页面编辑」的左右双栏在窄窗口下改为上下堆叠（容器查询）

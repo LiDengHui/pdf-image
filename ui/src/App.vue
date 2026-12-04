@@ -126,7 +126,7 @@ onMounted(() => {
         <nav class="app-nav">
           <AppSidebar />
         </nav>
-        <main v-scrollbar class="main-area">
+        <main class="main-area">
           <div class="page-head">
             <h2 class="page-title">{{ route.meta.label }}</h2>
             <p v-if="route.meta.desc" class="page-desc">
