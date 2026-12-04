@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import FileDropZone from "../components/FileDropZone.vue";
 import SortableFileList from "../components/SortableFileList.vue";
 import { useSessionState } from "../utils/sessionState";
+import { useHandoffNotice } from "../utils/useHandoffNotice";
 
 const runCommand =
   inject<(cmd: string, payload: unknown) => Promise<void>>("runCommand")!;
@@ -12,6 +13,9 @@ const running = inject<Ref<boolean>>("running")!;
 
 const inputs = useSessionState<string[]>("i2p.inputs", []);
 const output = useSessionState("i2p.output", "");
+
+// 从首页带入文件时给一次轻提示
+useHandoffNotice("i2p.inputs");
 const dpi = useSessionState("i2p.dpi", "300");
 const pageSize = useSessionState("i2p.pageSize", "original");
 

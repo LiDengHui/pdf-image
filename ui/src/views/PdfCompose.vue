@@ -54,6 +54,8 @@ const docs = ref<DocState[]>([]);
 const thumbs = ref<Map<string, string>>(new Map());
 const inFlight = new Set<string>();
 const output = useSessionState("pdfCompose.output", "");
+// 从首页带入的待编辑文档：第 1 个作主文档，第 2 个作参考文档。
+const pending = useSessionState<string[]>("pdfCompose.pending", []);
 const order = ref<OrderItem[]>([]);
 const busy = ref(false);
 const activeDoc = ref(0);
@@ -288,6 +290,10 @@ watch(
 
 onMounted(async () => {
   await nextTick();
+  const [primary, secondary] = pending.value ?? [];
+  if (primary) await loadDoc(0, primary);
+  if (secondary) await loadDoc(1, secondary);
+  if (primary) pending.value = [];
 });
 
 onBeforeUnmount(() => {

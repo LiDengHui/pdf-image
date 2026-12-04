@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import FileDropZone from "../components/FileDropZone.vue";
 import SortableFileList from "../components/SortableFileList.vue";
 import { useSessionState } from "../utils/sessionState";
+import { useHandoffNotice } from "../utils/useHandoffNotice";
 
 const runCommand =
   inject<(cmd: string, payload: unknown) => Promise<void>>("runCommand")!;
@@ -12,6 +13,9 @@ const running = inject<Ref<boolean>>("running")!;
 
 const mergeInputs = useSessionState<string[]>("pdfMerge.inputs", []);
 const mergeOutput = useSessionState("pdfMerge.output", "");
+
+// 从首页带入文件时给一次轻提示
+useHandoffNotice("pdfMerge.inputs");
 
 async function pickFiles() {
   const paths = await invoke<string[]>("select_files", { filter: "pdf" });

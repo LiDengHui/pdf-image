@@ -6,6 +6,7 @@ import { ElMessage } from "element-plus";
 import { Document, FolderOpened } from "@element-plus/icons-vue";
 import FileDropZone from "../components/FileDropZone.vue";
 import { useSessionState } from "../utils/sessionState";
+import { useHandoffNotice } from "../utils/useHandoffNotice";
 
 interface Word2PdfResultDto {
   converted: string[];
@@ -17,6 +18,9 @@ const pushLog = inject<((message: string) => void) | null>("pushLog", null);
 
 const inputs = useSessionState<string[]>("word2pdf.inputs", []);
 const pageSize = useSessionState("word2pdf.pageSize", "a4");
+
+// 从首页带入文件时给一次轻提示
+useHandoffNotice("word2pdf.inputs");
 const skipExisting = useSessionState("word2pdf.skipExisting", false);
 const result = ref<Word2PdfResultDto | null>(null);
 const busy = ref(false);

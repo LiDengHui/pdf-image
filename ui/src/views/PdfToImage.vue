@@ -6,6 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import FileDropZone from "../components/FileDropZone.vue";
 import SortableFileList from "../components/SortableFileList.vue";
 import { useSessionState } from "../utils/sessionState";
+import { useHandoffNotice } from "../utils/useHandoffNotice";
 
 const route = useRoute();
 const router = useRouter();
@@ -18,6 +19,9 @@ const running = inject<Ref<boolean>>("running")!;
 
 const inputs = useSessionState<string[]>("p2i.inputs", []);
 const output = useSessionState("p2i.output", "");
+
+// 从首页带入文件时给一次轻提示
+useHandoffNotice("p2i.inputs");
 const mode = useSessionState("p2i.mode", "grid");
 const columns = useSessionState("p2i.columns", "1");
 const dpi = useSessionState("p2i.dpi", "200");

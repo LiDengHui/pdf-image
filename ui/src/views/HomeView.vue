@@ -13,6 +13,7 @@ import {
   Picture,
 } from "@element-plus/icons-vue";
 import { favorites, recentPages } from "../utils/favorites";
+import { handoff, kindOf } from "../utils/handoff";
 import { findNavItem } from "../utils/nav";
 import type { NavItem } from "../utils/nav";
 
@@ -31,27 +32,13 @@ const favoriteItems = computed(() =>
     .filter((item): item is NavItem => !!item),
 );
 
-function kindOf(path: string): "pdf" | "word" | "markdown" | "image" | "other" {
-  const lower = path.toLowerCase();
-  if (lower.endsWith(".pdf")) return "pdf";
-  if (lower.endsWith(".docx")) return "word";
-  if (
-    lower.endsWith(".md") ||
-    lower.endsWith(".markdown") ||
-    lower.endsWith(".txt")
-  )
-    return "markdown";
-  if (/\.(png|jpe?g|svg|webp|bmp)$/.test(lower)) return "image";
-  return "other";
-}
+const detectPaths = ref<string[]>([]);
 
 const fileKinds = computed(() => {
   const kinds = new Set<string>();
   for (const path of detectPaths.value) kinds.add(kindOf(path));
   return kinds;
 });
-
-const detectPaths = ref<string[]>([]);
 
 const suggestions = computed(() => {
   const kinds = fileKinds.value;
@@ -168,6 +155,8 @@ function onDrop(event: DragEvent) {
 }
 
 function go(path: string) {
+  const files = detectPaths.value;
+  if (files.length) handoff(path, files);
   void router.push(path);
 }
 </script>
