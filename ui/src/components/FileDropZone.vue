@@ -1,8 +1,14 @@
 <script setup lang="ts">
 import { UploadFilled } from "@element-plus/icons-vue";
 import { onBeforeUnmount, ref } from "vue";
-import { pathsFromDataTransfer, registerFileDrop } from "../utils/fileDrop";
+import {
+  pathsFromDataTransfer,
+  registerFileDrop,
+  setActiveFileDrop,
+} from "../utils/fileDrop";
+import { useRoute } from "vue-router";
 
+const route = useRoute();
 const props = withDefaults(
   defineProps<{
     title: string;
@@ -31,6 +37,7 @@ function handlePaths(paths: string[]) {
 let dispose: (() => void) | null = null;
 if (!props.external) {
   dispose = registerFileDrop(
+    route.path,
     (paths) => handlePaths(paths),
     (active) => {
       dragover.value = active;
@@ -38,6 +45,7 @@ if (!props.external) {
     undefined,
     `FileDropZone:${props.title}`,
   );
+  setActiveFileDrop(route.path);
 }
 
 onBeforeUnmount(() => dispose?.());

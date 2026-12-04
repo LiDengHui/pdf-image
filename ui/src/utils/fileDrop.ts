@@ -1,20 +1,38 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 const DND_LOG = "[dnd]";
+type DropHandler = (paths: string[]) => void;
+type HoverHandler = (active: boolean) => void;
+type PositionHandler = (x: number, y: number) => void;
 type LogFn = (message: string, data?: unknown) => void;
-let logSink: LogFn | null = null;
 
-/** 让业务页把拖放日志接到自己的状态区，便于定位。 */
+interface Registration {
+  label: string;
+  drop: DropHandler;
+  hover?: HoverHandler;
+  position?: PositionHandler;
+}
+
+/** 以路由为 key 保存处理器，避免组件卸载顺序造成 handler 串台。 */
+const registrations = new Map<string, Registration>();
+let currentKey = "";
+let logSink: LogFn | null = null;
+let listening = false;
+let unlisten: (() => void) | null = null;
+let seq = 0;
+
 export function setFileDropLogger(fn: LogFn | null) {
   logSink = fn;
+}
+
+function isTauri() {
+  return "__TAURI_INTERNALS__" in window;
 }
 
 function log(message: string, data?: unknown) {
   const line = `${DND_LOG} ${message}`;
   if (data === undefined) console.info(line);
   else console.info(line, data);
-  // 转发到 Rust：Tauri 的 WebKit console 不会进入应用 stdout，
-  // 用一条轻量命令把事件写进进程日志，便于从外部排查。
   if (isTauri()) {
     void import("@tauri-apps/api/core")
       .then(({ invoke }) => invoke("dnd_log", { message, data }))
@@ -27,32 +45,12 @@ function log(message: string, data?: unknown) {
   }
 }
 
-type DropHandler = (paths: string[]) => void;
-type HoverHandler = (active: boolean) => void;
-
-let activeDropHandler: DropHandler | null = null;
-let activeHoverHandler: HoverHandler | null = null;
-let activePositionHandler: ((x: number, y: number) => void) | null = null;
-let listening = false;
-let unlisten: (() => void) | null = null;
-
-function isTauri() {
-  return "__TAURI_INTERNALS__" in window;
+function current(): Registration | undefined {
+  return registrations.get(currentKey);
 }
 
-/**
- * 注册 Tauri 窗口级文件拖放。
- *
- * Tauri 2 的 WKWebView / WebView2 不提供 `DataTransfer.files[i].path`，
- * 且会拦截 HTML5 拖放，因此必须用 `getCurrentWindow().onDragDropEvent`
- * 拿真实路径。这里做成单一监听器，避免每个页面各注册一个导致重复触发。
- */
 export async function initFileDrop() {
-  log("initFileDrop called", {
-    isTauri: isTauri(),
-    listening,
-    hasHandler: !!activeDropHandler,
-  });
+  log("initFileDrop called", { isTauri: isTauri(), listening });
   if (!isTauri() || listening) return;
   listening = true;
   try {
@@ -61,26 +59,26 @@ export async function initFileDrop() {
       log(`event: ${payload.type}`, {
         paths: "paths" in payload ? payload.paths : undefined,
         position: "position" in payload ? payload.position : undefined,
+        key: currentKey,
       });
+      const reg = current();
+      if (!reg) {
+        log("no handler for current key", { key: currentKey });
+        return;
+      }
       if (payload.type === "enter") {
-        activeHoverHandler?.(true);
-        if ("paths" in payload) {
-          // 记录候选文件，drop 时即使 payload 缺 paths 也能用
-        }
+        reg.hover?.(true);
       } else if (payload.type === "over") {
-        activeHoverHandler?.(true);
-        activePositionHandler?.(payload.position.x, payload.position.y);
+        reg.hover?.(true);
+        reg.position?.(payload.position.x, payload.position.y);
       } else if (payload.type === "drop") {
-        activeHoverHandler?.(false);
+        reg.hover?.(false);
         const paths = (payload.paths || []).filter(Boolean);
-        log("drop paths", {
-          paths,
-          hasHandler: !!activeDropHandler,
-        });
-        if (paths.length) activeDropHandler?.(paths);
+        log("dispatch drop", { key: reg.label, paths });
+        if (paths.length) reg.drop(paths);
         else log("drop ignored: empty paths");
       } else if (payload.type === "leave") {
-        activeHoverHandler?.(false);
+        reg.hover?.(false);
       }
     });
   } catch (error) {
@@ -90,33 +88,41 @@ export async function initFileDrop() {
   log("listener registered", { ok: !!unlisten });
 }
 
-/** 当前视图注册自己的处理函数；返回注销函数。 */
-let registrationSeq = 0;
+/** 每个视图用自己的 key 注册；切换路由时调用 setActiveFileDrop(key)。 */
 export function registerFileDrop(
+  key: string,
   handler: DropHandler,
   onHover?: HoverHandler,
-  onPosition?: (x: number, y: number) => void,
-  label = "unnamed",
+  onPosition?: PositionHandler,
+  label = key,
 ) {
-  const seq = ++registrationSeq;
-  log("register", { seq, label });
-  activeDropHandler = handler;
-  activeHoverHandler = onHover ?? null;
-  activePositionHandler = onPosition ?? null;
+  const n = ++seq;
+  log("register", { seq: n, key, label });
+  registrations.set(key, {
+    label,
+    drop: handler,
+    hover: onHover,
+    position: onPosition,
+  });
+  if (currentKey === key) log("active handler updated", { key });
   void initFileDrop();
   return () => {
-    log("unregister", {
-      seq,
-      label,
-      stillCurrent: activeDropHandler === handler,
-    });
-    if (activeDropHandler === handler) activeDropHandler = null;
-    if (activeHoverHandler === onHover) activeHoverHandler = null;
-    if (activePositionHandler === onPosition) activePositionHandler = null;
+    log("unregister", { seq: n, key, label });
+    const reg = registrations.get(key);
+    if (reg?.label === label) registrations.delete(key);
   };
 }
 
-/** 兜底：处理从浏览器/其他来源拿到的 DOM drop（仅在有 path 字段时有效）。 */
+/** 由路由守卫/视图挂载时调用，决定当前哪个视图接收拖放。 */
+export function setActiveFileDrop(key: string) {
+  log("setActive", {
+    from: currentKey,
+    to: key,
+    known: registrations.has(key),
+  });
+  currentKey = key;
+}
+
 export function pathsFromDataTransfer(event: DragEvent): string[] {
   return Array.from(event.dataTransfer?.files || [])
     .map((file) => (file as unknown as { path?: string }).path)
@@ -128,8 +134,7 @@ export function pathsFromDataTransfer(event: DragEvent): string[] {
 export function stopFileDrop() {
   unlisten?.();
   unlisten = null;
-  activeDropHandler = null;
-  activeHoverHandler = null;
-  activePositionHandler = null;
+  registrations.clear();
+  currentKey = "";
   listening = false;
 }

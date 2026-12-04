@@ -15,7 +15,11 @@ import {
 import { favorites, recentPages } from "../utils/favorites";
 import { handoff, kindOf } from "../utils/handoff";
 import { findNavItem } from "../utils/nav";
-import { pathsFromDataTransfer, registerFileDrop } from "../utils/fileDrop";
+import {
+  pathsFromDataTransfer,
+  registerFileDrop,
+  setActiveFileDrop,
+} from "../utils/fileDrop";
 import type { NavItem } from "../utils/nav";
 
 const router = useRouter();
@@ -158,6 +162,7 @@ function onDrop(event: DragEvent) {
 
 // Tauri 的窗口级拖放（真实路径），组件卸载时注销
 const disposeDrop = registerFileDrop(
+  "/",
   (paths) => acceptFiles(paths),
   (active) => {
     dragging.value = active;
@@ -165,6 +170,7 @@ const disposeDrop = registerFileDrop(
   undefined,
   "HomeView",
 );
+setActiveFileDrop("/");
 onBeforeUnmount(disposeDrop);
 
 function go(path: string) {

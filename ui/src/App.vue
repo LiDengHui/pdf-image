@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, provide, ref } from "vue";
+import { computed, onMounted, provide, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -25,6 +25,7 @@ import {
   cycleAppearance,
 } from "./utils/appearance";
 import { chrome, isMac } from "./utils/platform";
+import { setActiveFileDrop } from "./utils/fileDrop";
 import { describeCommand } from "./utils/describe";
 import { recordRecent } from "./utils/favorites";
 
@@ -46,6 +47,13 @@ async function onTitlebarMouseDown(event: MouseEvent) {
   if (!("__TAURI_INTERNALS__" in window)) return;
   await invoke("start_drag").catch(() => undefined);
 }
+
+// 路由切换时立即把拖放处理器切到新页面，不依赖旧组件何时卸载
+watch(
+  () => route.path,
+  (path) => setActiveFileDrop(path),
+  { immediate: true },
+);
 
 const currentLabel = computed(
   () => (route.meta.label as string | undefined) ?? "工作区",

@@ -8,7 +8,11 @@ import {
   watch,
 } from "vue";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
-import { registerFileDrop, setFileDropLogger } from "../utils/fileDrop";
+import {
+  registerFileDrop,
+  setActiveFileDrop,
+  setFileDropLogger,
+} from "../utils/fileDrop";
 import { ElMessage } from "element-plus";
 import {
   Delete,
@@ -429,6 +433,7 @@ function handleGlobalDrop(paths: string[]) {
 }
 
 const disposeDrop = registerFileDrop(
+  "/pdf/compose",
   (paths) => handleGlobalDrop(paths),
   (active) => {
     if (!active) {
@@ -444,6 +449,8 @@ const disposeDrop = registerFileDrop(
   },
   "PdfCompose",
 );
+setActiveFileDrop("/pdf/compose");
+pushDndLog("compose: view mounted, active drop key /pdf/compose");
 
 watch(
   order,

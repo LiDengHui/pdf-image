@@ -189,6 +189,24 @@
 - **对等语义**：PDF 落到哪个面板就载入哪个面板；图片作为新页插入结果区落点；缩略图可从任一面板拖出并加入结果。
 - **视觉反馈**：目标面板显示强调色外圈，结果区显示 3px 插入线。
 
+## 六点十五、拖放"放不进球"根因与修复
+
+用前端 + Rust 双层日志定位：启动日志显示 `register HomeView` 后再无 `register PdfCompose`，
+说明全局拖放处理器一直停在首页——切到 PDF 页面编辑后，事件仍被 HomeView 接走，
+左右面板永远收不到，表现为"拖不进球"。
+
+根因：`fileDrop.ts` 用模块级单例 handler，依赖组件 `onBeforeUnmount` 注销再注册；
+路由切换时注册时序/卸载顺序不可靠，旧 handler 没被替换。
+
+修复：改成**以路由 path 为 key 的注册表** + `setActiveFileDrop(path)`：
+- `App.vue` 的 `watch(route.path)` 在每次路由变化立刻切换当前处理器；
+- 各视图用固定 key 注册，不再互相覆盖；
+- 事件到达时按 `currentKey` 查表分发，日志里能看到 `dispatch drop { key }`。
+
+日志通道：`ui/src/utils/fileDrop.ts` 的 `setFileDropLogger` 把事件接到 Compose 页的「拖放日志」区；
+同时 `invoke("dnd_log")` 转发到 Rust `eprintln!`，从应用进程日志也能看；
+Rust 侧另有 `WindowEvent::DragDrop` 探针，用于确认 Tauri 是否真的产生拖放事件。
+
 ## 七、后续建议（未实施）
 
 - 把「页面编辑」的左右双栏在窄窗口下改为上下堆叠（容器查询）
