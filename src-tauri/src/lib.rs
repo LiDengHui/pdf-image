@@ -431,6 +431,100 @@ async fn pdf_compose(payload: PdfComposePayload) -> Result<(), String> {
     .map_err(|e| e.to_string())?
 }
 
+#[derive(serde::Deserialize, Debug)]
+pub struct PanelSavePlan {
+    pub source_path: String,
+    pub items: Vec<PdfComposeItemPayload>,
+    pub output: Option<String>,
+}
+
+#[derive(serde::Deserialize, Debug)]
+pub struct PdfComposeSavePayload {
+    pub left: Option<PanelSavePlan>,
+    pub right: Option<PanelSavePlan>,
+    pub left_source: String,
+    pub right_source: String,
+}
+
+#[derive(serde::Serialize, Debug)]
+pub struct ComposeSaveResult {
+    pub written: Vec<String>,
+}
+
+#[tauri::command]
+async fn pdf_compose_save(payload: PdfComposeSavePayload) -> Result<ComposeSaveResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use pdf_to_image::print::{ComposeItem, PageRef, compose_items, remap_compose_items};
+
+        fn to_items(target: usize, raw: &[PdfComposeItemPayload]) -> Vec<ComposeItem> {
+            let items = raw
+                .iter()
+                .map(|item| match item {
+                    PdfComposeItemPayload::Pdf { doc, page } => {
+                        ComposeItem::Pdf(PageRef { doc: *doc, page: *page })
+                    }
+                    PdfComposeItemPayload::Image { path } => {
+                        ComposeItem::Image(PathBuf::from(path))
+                    }
+                })
+                .collect::<Vec<_>>();
+            remap_compose_items(target, &items)
+        }
+
+        let plans: Vec<(usize, &PanelSavePlan)> = [
+            payload.left.as_ref().map(|p| (0usize, p)),
+            payload.right.as_ref().map(|p| (1usize, p)),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+
+        if plans.is_empty() {
+            return Err("没有需要保存的更改".to_string());
+        }
+
+        // 先全部写到临时文件；任何一个失败都不触碰原文件。
+        let mut staged: Vec<(PathBuf, PathBuf)> = Vec::new();
+        for (target, plan) in &plans {
+            let source = PathBuf::from(&plan.source_path);
+            let other = if *target == 0 {
+                payload.right_source.clone()
+            } else {
+                payload.left_source.clone()
+            };
+            let items = to_items(*target, &plan.items);
+            let final_path = plan
+                .output
+                .as_deref()
+                .filter(|value| !value.trim().is_empty())
+                .map(PathBuf::from)
+                .unwrap_or_else(|| source.clone());
+            let tmp = final_path.with_extension(format!(
+                "tmp-{}.pdf",
+                std::process::id()
+            ));
+            compose_items(
+                &source,
+                &[PathBuf::from(other)],
+                &items,
+                &tmp,
+            )
+            .map_err(|error| error.to_string())?;
+            staged.push((tmp, final_path));
+        }
+
+        // 全部生成成功后统一替换，避免一侧成功一侧失败。
+        let mut written = Vec::new();
+        for (tmp, final_path) in &staged {
+            std::fs::rename(tmp, final_path).map_err(|error| error.to_string())?;
+            written.push(final_path.to_string_lossy().to_string());
+        }
+        Ok(ComposeSaveResult { written })
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 #[tauri::command]
 async fn dnd_log(message: String, data: Option<serde_json::Value>) {
     eprintln!("[dhlr-dnd] {} {:?}", message, data);
@@ -1085,6 +1179,7 @@ pub fn run() {
             start_drag,
             dnd_log,
             pdf_compose,
+            pdf_compose_save,
             pdf_print_page_sizes,
             pdf_print_render_page,
             pdf_print_list_printers,

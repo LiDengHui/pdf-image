@@ -288,6 +288,17 @@ compose: load pdf FAILED {"error":"couldn't parse input: invalid file trailer"}
 
 横版明显变矮，与 PDF 原件比例一致。
 
+## 六点二十、取消结果区，左右文档直接编辑
+
+用户否定了"两个源面板 + 第三结果区"的三段结构。现改为：
+
+- **结果区整个删除**：`VirtualResultList.vue`、`order`、`selectedId`、`pendingAction`、插入/替换按钮、拖放日志面板全部移除。
+- **可编辑页序列下沉**：`DocState.pages: PanelPage[]`，每项可来自本面板原 PDF、对方 PDF 或一张图片；两个面板各自维护自己的序列与 `dirty` 标记。
+- **内部拖拽用 pointer events 自实现**：Tauri 会接管 HTML5 拖放，虚拟列表行又会复用，因此不再依赖 `draggable/dataTransfer`。`pointerdown` 记录起点，移动超过 6px 进入拖拽，`elementFromPoint` 命中 `.virtual-row`；目标行上 25% = 插到前面、下 25% = 插到后面、中间 50% = 替换该页（两种视觉反馈：插入线 / 整行高亮）。同面板拖动是移动，跨面板是复制。
+- **外部文件拖入仍走 Tauri 窗口事件**：PDF 替换目标面板文档，图片作为新页插入目标面板。
+- **保存直接覆盖原文件**：`pdf_compose_save` 接收左右两个 `PanelSavePlan`，先全部写临时文件，成功后统一 `rename` 覆盖；`remap_source_doc` / `remap_compose_items` 把面板序号映射成 `compose_items` 的 doc 索引（自身 → 0、对方 → 1）。覆盖前有二次确认，保留另存为与撤销。
+- `VirtualPageList` 从只读缩略图列表升级为可编辑单列虚拟列表，保留按真实页比例的变高与前缀和定位。
+
 ## 七、后续建议（未实施）
 
 - 把「页面编辑」的左右双栏在窄窗口下改为上下堆叠（容器查询）

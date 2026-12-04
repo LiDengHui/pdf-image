@@ -190,6 +190,12 @@ pub fn extract_pages(input: &Path, pages: &[u32], output: &Path) -> Result<()> {
     Ok(())
 }
 
+/// 把面板序号（0=左 / 1=右）映射成 `compose_items` 的 `doc` 索引：
+/// 目标面板自身的页 → 0，对方文档的页 → 1。
+pub fn remap_source_doc(target_panel: usize, source_doc: usize) -> usize {
+    usize::from(source_doc != target_panel)
+}
+
 /// 打印/编辑时引用某份文档中的某一页（`doc` 为调用方传入的文档索引，`page` 为 1 基页码）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PageRef {
@@ -520,6 +526,20 @@ fn load_compose_source(path: &Path) -> Result<LoDocument> {
             error
         ))
     })
+}
+
+/// 把某个面板的可编辑序列重映射成 `compose_items` 能消费的序列。
+pub fn remap_compose_items(target_panel: usize, items: &[ComposeItem]) -> Vec<ComposeItem> {
+    items
+        .iter()
+        .map(|item| match item {
+            ComposeItem::Pdf(reference) => ComposeItem::Pdf(PageRef {
+                doc: remap_source_doc(target_panel, reference.doc),
+                page: reference.page,
+            }),
+            ComposeItem::Image(path) => ComposeItem::Image(path.clone()),
+        })
+        .collect()
 }
 
 /// 结果页的来源：已有 PDF 的某一页，或一张要转成 PDF 页的图片。

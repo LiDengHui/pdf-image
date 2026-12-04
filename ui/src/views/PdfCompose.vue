@@ -1,35 +1,24 @@
 <script setup lang="ts">
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  watch,
-} from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
-import {
-  registerFileDrop,
-  setActiveFileDrop,
-  setFileDropLogger,
-} from "../utils/fileDrop";
-import { ElMessage } from "element-plus";
-import {
-  Delete,
-  RefreshLeft,
-  RefreshRight,
-  ZoomIn,
-  ZoomOut,
-} from "@element-plus/icons-vue";
+import { registerFileDrop, setActiveFileDrop } from "../utils/fileDrop";
+import { ElMessage, ElMessageBox } from "element-plus";
+import { ZoomIn, ZoomOut } from "@element-plus/icons-vue";
 import VirtualPageList from "../components/VirtualPageList.vue";
-import VirtualResultList from "../components/VirtualResultList.vue";
-import type { ResultItem } from "../components/VirtualResultList.vue";
+import type {
+  DropMode,
+  DropTarget,
+  PageSizeInfo,
+  PanelPage,
+} from "../components/VirtualPageList.vue";
 import { useSessionState } from "../utils/sessionState";
 
-interface PageSizeDto {
-  width: number;
-  height: number;
-  rotation: number;
+interface DocState {
+  path: string;
+  label: string;
+  sizes: PageSizeInfo[];
+  pages: PanelPage[];
+  dirty: boolean;
 }
 
 interface RenderedPageDto {
@@ -38,30 +27,26 @@ interface RenderedPageDto {
   height: number;
 }
 
-interface DocState {
-  path: string;
-  label: string;
-  sizes: PageSizeDto[];
-}
-
-type OrderItem = ResultItem;
-
 const THUMB_WIDTH = 400;
 const PREVIEW_MAX_WIDTH = 2400;
 
 const docs = ref<DocState[]>([]);
 const thumbs = ref<Map<string, string>>(new Map());
 const inFlight = new Set<string>();
-const output = useSessionState("pdfCompose.output", "");
 const pending = useSessionState<string[]>("pdfCompose.pending", []);
-const order = ref<OrderItem[]>([]);
 const busy = ref(false);
 let nextId = 1;
 
-const selectedId = ref<number | null>(null);
-const dropIndex = ref<number | null>(null);
 const panelHover = ref<number | null>(null);
-const draggingThumb = ref<{ doc: number; page: number } | null>(null);
+const dropTarget = ref<DropTarget | null>(null);
+const dragState = ref<{
+  fromDoc: 0 | 1;
+  fromIndex: number;
+  startX: number;
+  startY: number;
+  active: boolean;
+} | null>(null);
+const ghost = ref<{ x: number; y: number; label: string } | null>(null);
 
 const previewSrc = ref("");
 const previewLabel = ref("");
@@ -69,17 +54,8 @@ const previewLoading = ref(false);
 const previewZoom = ref(1);
 const previewBox = ref<HTMLDivElement | null>(null);
 const previewVisible = ref(false);
-const dndLogs = ref<string[]>([]);
-
-function pushDndLog(message: string, data?: unknown) {
-  const detail = data === undefined ? "" : ` ${JSON.stringify(data)}`;
-  dndLogs.value.push(`${message}${detail}`);
-  if (dndLogs.value.length > 80) dndLogs.value.shift();
-}
-setFileDropLogger(pushDndLog);
 
 const inTauri = "__TAURI_INTERNALS__" in window;
-
 const isImagePath = (path: string) => /\.(png|jpe?g)$/i.test(path);
 const isPdfPath = (path: string) => path.toLowerCase().endsWith(".pdf");
 
@@ -92,44 +68,40 @@ function asset(path: string) {
   }
 }
 
-const pdfThumbKey = (doc: number, page: number) => `${doc}:${page}`;
-
-function thumbSrc(item: OrderItem) {
-  if (item.kind === "image") return asset(item.path);
-  return thumbs.value.get(pdfThumbKey(item.doc, item.page)) || "";
-}
-
-function panelThumbSrc(doc: number, page: number) {
-  return thumbs.value.get(pdfThumbKey(doc, page)) || "";
-}
-
-function aspectOf(item: OrderItem) {
-  if (item.kind === "image") return 210 / 297;
-  return panelAspect(item.doc, item.page);
-}
-
-function panelAspect(doc: number, page: number) {
-  const size = docs.value[doc]?.sizes[page - 1];
-  return size?.height ? size.width / size.height : 210 / 297;
-}
-
-function labelOf(item: OrderItem) {
-  if (item.kind === "image") return item.path.split(/[\\/]/).pop() || "图片";
-  return `${item.doc === 0 ? "左" : "右"} · 第 ${item.page} 页`;
-}
-
-const totalPages = computed(() => order.value.length);
 const hasDocs = computed(() => docs.value.length > 0);
+const dirtyPanels = computed(() =>
+  docs.value
+    .map((doc, index) => (doc?.dirty ? (index === 0 ? "左" : "右") : null))
+    .filter((value): value is string => !!value),
+);
 
-async function pickDoc(index: number) {
+function pageCacheKey(sourceDoc: number, page: number) {
+  return `${sourceDoc}:${page}`;
+}
+
+function sizesOf(sourceDoc: number, page: number) {
+  return docs.value[sourceDoc]?.sizes[page - 1];
+}
+
+function thumbSrc(item: PanelPage) {
+  if (item.kind === "image") return asset(item.path);
+  return thumbs.value.get(pageCacheKey(item.sourceDoc, item.page)) || "";
+}
+
+function labelOf(item: PanelPage, index: number) {
+  if (item.kind === "image") return item.path.split(/[\\/]/).pop() || "图片";
+  return `${item.sourceDoc === 0 ? "左" : "右"} 第 ${item.page} 页 · 位置 ${index + 1}`;
+}
+
+async function pickDoc(index: 0 | 1) {
   const paths = await invoke<string[]>("select_files", { filter: "pdf" });
   if (paths?.length) await loadDoc(index, paths[0]);
 }
 
-async function loadDoc(index: number, path: string) {
+async function loadDoc(index: 0 | 1, path: string) {
   busy.value = true;
   try {
-    const sizes = await invoke<PageSizeDto[]>("pdf_print_page_sizes", {
+    const sizes = await invoke<PageSizeInfo[]>("pdf_print_page_sizes", {
       input: path,
     });
     const next = docs.value.slice();
@@ -137,35 +109,27 @@ async function loadDoc(index: number, path: string) {
       path,
       label: path.split(/[\\/]/).pop() || path,
       sizes,
-    };
-    docs.value = next;
-    if (index === 0 && order.value.length === 0) {
-      order.value = sizes.map((_, i) => ({
+      pages: sizes.map((_, pageIndex) => ({
         id: nextId++,
         kind: "pdf" as const,
-        doc: 0,
-        page: i + 1,
-      }));
-    }
-    void ensureThumb(index, 1);
+        sourceDoc: index,
+        page: pageIndex + 1,
+      })),
+      dirty: false,
+    };
+    docs.value = next;
+    void loadVisibleThumbs(index, next[index].pages.slice(0, 8));
   } catch (error) {
-    pushDndLog("compose: load pdf FAILED", { path, error: String(error) });
-    void import("@tauri-apps/api/core").then(({ invoke }) =>
-      invoke("dnd_log", {
-        message: "compose: load pdf FAILED",
-        data: { path, error: String(error) },
-      }),
-    );
     ElMessage.error(String(error));
   } finally {
     busy.value = false;
   }
 }
 
-async function ensureThumb(doc: number, page: number) {
-  const key = pdfThumbKey(doc, page);
+async function ensureThumb(sourceDoc: number, page: number) {
+  const key = pageCacheKey(sourceDoc, page);
   if (thumbs.value.has(key) || inFlight.has(key)) return;
-  const state = docs.value[doc];
+  const state = docs.value[sourceDoc];
   if (!state) return;
   inFlight.add(key);
   try {
@@ -185,99 +149,49 @@ async function ensureThumb(doc: number, page: number) {
   }
 }
 
-/** 虚拟列表只渲染可见页，缩略图也按可见范围按需加载。 */
-function onVisiblePages(doc: number, pages: number[]) {
-  for (const page of pages) void ensureThumb(doc, page);
+function loadVisibleThumbs(doc: number, items: PanelPage[]) {
+  for (const item of items) {
+    if (item.kind === "pdf") void ensureThumb(item.sourceDoc, item.page);
+  }
 }
 
-function addAllFromDoc(doc: number) {
+function setDirty(doc: 0 | 1) {
+  const next = docs.value.slice();
+  if (!next[doc]) return;
+  next[doc] = { ...next[doc], dirty: true };
+  docs.value = next;
+}
+
+function removePage(doc: 0 | 1, index: number) {
+  const next = docs.value.slice();
+  next[doc] = {
+    ...next[doc],
+    pages: next[doc].pages.filter((_, i) => i !== index),
+    dirty: true,
+  };
+  docs.value = next;
+}
+
+function movePage(doc: 0 | 1, index: number, delta: number) {
   const state = docs.value[doc];
-  if (!state) return;
-  order.value = [
-    ...order.value,
-    ...state.sizes.map((_, i) => ({
-      id: nextId++,
-      kind: "pdf" as const,
-      doc,
-      page: i + 1,
-    })),
-  ];
-}
-
-function removeItem(id: number) {
-  order.value = order.value.filter((item) => item.id !== id);
-  if (selectedId.value === id) selectedId.value = null;
-}
-
-/** 单击选中一个目标页；面板/拖入的页将作用于它。 */
-function selectItem(id: number, _event: MouseEvent) {
-  selectedId.value = selectedId.value === id ? null : id;
-}
-
-const selectedIndex = computed(() =>
-  selectedId.value === null
-    ? -1
-    : order.value.findIndex((item) => item.id === selectedId.value),
-);
-
-/** 把一批来源页插入到选中页之前；未选中时追加到末尾。 */
-function insertSources(sources: ResultItem[]) {
-  if (!sources.length) return;
-  const at =
-    selectedIndex.value >= 0 ? selectedIndex.value : order.value.length;
-  const next = order.value.slice();
-  next.splice(at, 0, ...sources);
-  order.value = next;
-  selectedId.value = null;
-  ElMessage.success(`已插入 ${sources.length} 页`);
-}
-
-/** 用一批来源页替换选中页；未选中时提示先选目标。 */
-function replaceSelected(sources: ResultItem[]) {
-  const at = selectedIndex.value;
-  if (at < 0) {
-    ElMessage.warning("请先在结果区点选要替换的页");
-    return;
-  }
-  const next = order.value.slice();
-  next.splice(at, 1, ...sources);
-  order.value = next;
-  selectedId.value = null;
-  ElMessage.success(`已替换第 ${at + 1} 页`);
-}
-
-/** 左右面板点页时：有选中目标则替换，否则追加。 */
-function pushFromPanel(
-  doc: number,
-  page: number,
-  mode: "auto" | "insert" | "replace" = "auto",
-) {
-  const item: ResultItem = { id: nextId++, kind: "pdf", doc, page };
-  if (mode === "replace" || (mode === "auto" && selectedIndex.value >= 0)) {
-    replaceSelected([item]);
-  } else {
-    insertSources([item]);
-  }
-}
-
-function moveItem(id: number, delta: number) {
-  const index = order.value.findIndex((item) => item.id === id);
   const target = index + delta;
-  if (index < 0 || target < 0 || target >= order.value.length) return;
-  const next = order.value.slice();
-  const [item] = next.splice(index, 1);
-  next.splice(target, 0, item);
-  order.value = next;
+  if (!state || target < 0 || target >= state.pages.length) return;
+  const pages = state.pages.slice();
+  const [item] = pages.splice(index, 1);
+  pages.splice(target, 0, item);
+  const next = docs.value.slice();
+  next[doc] = { ...state, pages, dirty: true };
+  docs.value = next;
 }
 
-function previewItem(item: OrderItem) {
+function previewItem(item: PanelPage) {
   if (item.kind === "image") {
-    previewLabel.value = labelOf(item);
+    previewLabel.value = labelOf(item, 0);
     previewSrc.value = asset(item.path);
     previewVisible.value = true;
     return;
   }
-  const state = docs.value[item.doc];
+  const state = docs.value[item.sourceDoc];
   if (!state) return;
   previewLabel.value = `${state.label} · 第 ${item.page} 页`;
   previewVisible.value = true;
@@ -315,48 +229,106 @@ function zoom(delta: number) {
   );
 }
 
-async function pickOutput() {
-  const path = await invoke<string | null>("select_save_file", {
-    filter: "pdf",
-    default_name: "edited.pdf",
-  });
-  if (path) output.value = path;
+function revertChanges() {
+  const next = docs.value.slice();
+  for (let i = 0; i < 2; i += 1) {
+    const state = next[i];
+    if (!state) continue;
+    next[i] = {
+      ...state,
+      pages: state.sizes.map((_, pageIndex) => ({
+        id: nextId++,
+        kind: "pdf" as const,
+        sourceDoc: i as 0 | 1,
+        page: pageIndex + 1,
+      })),
+      dirty: false,
+    };
+  }
+  docs.value = next;
+  ElMessage.success("已撤销所有未保存修改");
 }
 
-async function save() {
-  if (!docs.value[0]?.path) {
-    ElMessage.warning("请先选择左文档");
+function panelPlan(index: 0 | 1, output?: string) {
+  const state = docs.value[index];
+  if (!state?.dirty && !output) return null;
+  return {
+    source_path: state.path,
+    items: state.pages.map((item) =>
+      item.kind === "pdf"
+        ? { kind: "pdf", doc: item.sourceDoc, page: item.page }
+        : { kind: "image", path: item.path },
+    ),
+    output: output ?? null,
+  };
+}
+
+async function save(replaceOriginal: boolean) {
+  const left = docs.value[0];
+  const right = docs.value[1];
+  if (!left && !right) {
+    ElMessage.warning("请先载入文档");
     return;
   }
-  if (order.value.length === 0) {
-    ElMessage.warning("结果中没有可保存的页面");
-    return;
-  }
-  let target = output.value;
-  if (!target) {
+  if (!replaceOriginal) {
+    // 另存为：只保存左侧（主编辑对象），保持行为简单可预期
+    if (!left) return;
     const picked = await invoke<string | null>("select_save_file", {
       filter: "pdf",
-      default_name: "edited.pdf",
+      default_name: "edited-left.pdf",
     });
     if (!picked) return;
-    target = picked;
-    output.value = picked;
+    await runSave(panelPlan(0, picked), null, [picked]);
+    return;
   }
+
+  const targets = dirtyPanels.value;
+  if (!targets.length) {
+    ElMessage.info("没有未保存的修改");
+    return;
+  }
+  try {
+    await ElMessageBox.confirm(
+      `将覆盖 ${targets.join(" / ")} 文档的原文件，此操作不可撤销。建议先另存为备份。`,
+      "确认覆盖原 PDF",
+      {
+        type: "warning",
+        confirmButtonText: "覆盖保存",
+        cancelButtonText: "取消",
+      },
+    );
+  } catch {
+    return;
+  }
+  await runSave(panelPlan(0), panelPlan(1), []);
+}
+
+async function runSave(
+  left: ReturnType<typeof panelPlan>,
+  right: ReturnType<typeof panelPlan>,
+  writtenHint: string[],
+) {
   busy.value = true;
   try {
-    await invoke("pdf_compose", {
+    const result = await invoke<{ written: string[] }>("pdf_compose_save", {
       payload: {
-        primary: docs.value[0].path,
-        extra: docs.value[1]?.path ? [docs.value[1].path] : [],
-        order: order.value.map((item) =>
-          item.kind === "pdf"
-            ? { kind: "pdf", doc: item.doc, page: item.page }
-            : { kind: "image", path: item.path },
-        ),
-        output: target,
+        left,
+        right,
+        left_source: docs.value[0]?.path ?? "",
+        right_source: docs.value[1]?.path ?? "",
       },
     });
-    ElMessage.success("已保存编辑后的 PDF");
+    const written = result.written.length ? result.written : writtenHint;
+    ElMessage.success(`已保存 ${written.length} 个 PDF`);
+    for (const path of written) {
+      const index =
+        path === docs.value[0]?.path
+          ? 0
+          : path === docs.value[1]?.path
+            ? 1
+            : -1;
+      if (index >= 0) await loadDoc(index as 0 | 1, path);
+    }
   } catch (error) {
     ElMessage.error(String(error));
   } finally {
@@ -364,7 +336,7 @@ async function save() {
   }
 }
 
-/* ===== Tauri 原生拖放：按物理坐标判定落在左面板 / 右面板 / 结果区 ===== */
+/* ===== 外部文件拖入：Tauri 窗口级事件 ===== */
 
 function panelFromPosition(physicalX: number, physicalY: number) {
   const scale = window.devicePixelRatio || 1;
@@ -378,147 +350,42 @@ function panelFromPosition(physicalX: number, physicalY: number) {
   return null;
 }
 
-function computeDropIndex(physicalX: number, physicalY: number) {
-  const viewport = document.querySelector<HTMLElement>(".result-viewport");
-  if (!viewport) return;
-  const scale = window.devicePixelRatio || 1;
-  const y = physicalY / scale;
-  const rect = viewport.getBoundingClientRect();
-  if (y < rect.top || y > rect.bottom) return;
-  const rows = [...viewport.querySelectorAll<HTMLElement>(".result-row")];
-  if (!rows.length) {
-    dropIndex.value = 0;
-    return;
-  }
-  for (const row of rows) {
-    const box = row.getBoundingClientRect();
-    if (y < box.bottom) {
-      const index =
-        Number(row.querySelector(".result-index")?.textContent || 0) - 1;
-      dropIndex.value = y < box.top + box.height / 2 ? index : index + 1;
-      return;
-    }
-  }
-  dropIndex.value = rows.length;
-}
-
-/** 结果区可见项变化时，确保缩略图已加载。 */
-function onResultVisible(ids: number[]) {
-  for (const id of ids) {
-    const item = order.value.find((entry) => entry.id === id);
-    if (item?.kind === "pdf") void ensureThumb(item.doc, item.page);
-  }
-}
-
-/** 顶部按钮：打开左右面板的选择模式，下一次点页执行插入/替换。 */
-let pendingAction: "insert" | "replace" | null = null;
-function openSourcePicker(mode: "insert" | "replace") {
-  pendingAction = mode;
-  ElMessage.info(
-    mode === "replace"
-      ? "请在左/右面板点选一页，替换当前选中页"
-      : "请在左/右面板点选一页，插入到当前选中页之前",
-  );
-}
-
-function takePendingAction(): "insert" | "replace" | "auto" {
-  const mode = pendingAction ?? "auto";
-  pendingAction = null;
-  return mode;
-}
-
 function onPanelDragOver(index: number, event: DragEvent) {
-  // 浏览器预览时的视觉反馈；真实路径仍由 Tauri 全局事件提供
   event.preventDefault();
   panelHover.value = index;
-}
-
-function onThumbDragStart(doc: number, page: number, event: DragEvent) {
-  draggingThumb.value = { doc, page };
-  if (event.dataTransfer) {
-    event.dataTransfer.effectAllowed = "copy";
-    event.dataTransfer.setData("text/plain", `${doc}:${page}`);
-  }
-}
-
-function onThumbDragEnd() {
-  draggingThumb.value = null;
 }
 
 function handleGlobalDrop(
   paths: string[],
   position?: { x: number; y: number },
 ) {
-  // 直接走 Rust 日志通道，绕过 UI logger，确认处理器确实进入
-  void import("@tauri-apps/api/core").then(({ invoke }) =>
-    invoke("dnd_log", {
-      message: "compose: handleGlobalDrop ENTER",
-      data: { paths },
-    }),
-  );
   const targetPanel = position
     ? panelFromPosition(position.x, position.y)
     : panelHover.value;
-  pushDndLog("compose: drop received", {
-    paths,
-    targetPanel,
-    position,
-    dropIndex: dropIndex.value,
-    hasThumb: !!draggingThumb.value,
-  });
-  const at = dropIndex.value;
-  const thumb = draggingThumb.value;
   panelHover.value = null;
-  dropIndex.value = null;
-  draggingThumb.value = null;
-
-  // 面板间拖动缩略图：把该页加入结果
-  if (thumb) {
-    pushDndLog("compose: thumb drag -> add page", thumb);
-    const item: ResultItem = {
-      id: nextId++,
-      kind: "pdf",
-      doc: thumb.doc,
-      page: thumb.page,
-    };
-    const position =
-      at === null || at < 0 || at > order.value.length
-        ? order.value.length
-        : at;
-    const next = order.value.slice();
-    next.splice(position, 0, item);
-    order.value = next;
-    ElMessage.success(
-      `已把${thumb.doc === 0 ? "左" : "右"}文档第 ${thumb.page} 页插入结果`,
-    );
-    return;
-  }
-
   const pdfs = paths.filter(isPdfPath);
   const images = paths.filter(isImagePath).sort((a, b) => a.localeCompare(b));
 
-  // PDF：落到哪个面板就载入哪个面板；否则自动填空位
   for (const pdf of pdfs) {
-    const slot = targetPanel ?? (docs.value[0] ? 1 : 0);
-    pushDndLog("compose: load pdf", { slot, pdf });
-    void loadDoc(slot, pdf);
+    void loadDoc((targetPanel ?? 0) as 0 | 1, pdf);
   }
-  // 图片：作为新页插入到结果区落点
   if (images.length) {
-    const items = images.map((path) => ({
-      id: nextId++,
-      kind: "image" as const,
-      path,
-    }));
-    const insertAt =
-      at === null || at < 0 || at > order.value.length
-        ? order.value.length
-        : at;
-    const next = order.value.slice();
-    next.splice(insertAt, 0, ...items);
-    order.value = next;
-    pushDndLog("compose: insert images", { count: items.length, insertAt });
-    ElMessage.success(`已插入 ${items.length} 张图片`);
+    const slot = (targetPanel ?? 0) as 0 | 1;
+    const state = docs.value[slot];
+    if (!state) {
+      ElMessage.warning("请先载入一个 PDF 文档");
+      return;
+    }
+    const pages = state.pages.slice();
+    for (const path of images) {
+      pages.push({ id: nextId++, kind: "image", path });
+    }
+    const next = docs.value.slice();
+    next[slot] = { ...state, pages, dirty: true };
+    docs.value = next;
+    ElMessage.success(
+      `已向${slot === 0 ? "左" : "右"}文档插入 ${images.length} 张图片`,
+    );
   }
   if (paths.length && !pdfs.length && !images.length) {
     ElMessage.warning("仅支持 PDF 或 PNG/JPG 图片");
@@ -529,33 +396,126 @@ const disposeDrop = registerFileDrop(
   "/pdf/compose",
   (paths, position) => handleGlobalDrop(paths, position),
   (active) => {
-    if (!active) {
-      panelHover.value = null;
-      dropIndex.value = null;
-    }
+    if (!active) panelHover.value = null;
   },
-  (x, y) => {
-    const panel = panelFromPosition(x, y);
-    panelHover.value = panel;
-    if (panel === null) computeDropIndex(x, y);
-    else dropIndex.value = null;
-  },
+  undefined,
   "PdfCompose",
 );
 setActiveFileDrop("/pdf/compose");
-pushDndLog("compose: view mounted, active drop key /pdf/compose");
 
-watch(
-  order,
-  () => {
-    for (const item of order.value) {
-      if (item.kind === "pdf") void ensureThumb(item.doc, item.page);
+/* ===== 面板间拖页：pointer events 自实现 ===== */
+
+function dropModeAt(clientY: number, rect: DOMRect): DropMode {
+  const ratio = (clientY - rect.top) / Math.max(1, rect.height);
+  if (ratio < 0.25) return "before";
+  if (ratio > 0.75) return "after";
+  return "replace";
+}
+
+function onPointerStart(doc: number, index: number, event: PointerEvent) {
+  if (event.button !== 0) return;
+  const state = docs.value[doc];
+  if (!state?.pages[index]) return;
+  dragState.value = {
+    fromDoc: doc as 0 | 1,
+    fromIndex: index,
+    startX: event.clientX,
+    startY: event.clientY,
+    active: false,
+  };
+}
+
+function findRowAt(x: number, y: number) {
+  const el = document.elementFromPoint(x, y) as HTMLElement | null;
+  const row = el?.closest<HTMLElement>(".virtual-row");
+  if (!row) return null;
+  const doc = Number(row.dataset.doc);
+  const index = Number(row.dataset.index);
+  if (!Number.isFinite(doc) || !Number.isFinite(index)) return null;
+  return {
+    row,
+    doc: doc as 0 | 1,
+    index,
+    mode: dropModeAt(y, row.getBoundingClientRect()),
+  };
+}
+
+function onPointerMove(event: PointerEvent) {
+  const drag = dragState.value;
+  if (!drag) return;
+  if (!drag.active) {
+    const distance = Math.hypot(
+      event.clientX - drag.startX,
+      event.clientY - drag.startY,
+    );
+    if (distance < 6) return;
+    drag.active = true;
+  }
+  event.preventDefault();
+  const hit = findRowAt(event.clientX, event.clientY);
+  dropTarget.value = hit
+    ? { doc: hit.doc, index: hit.index, mode: hit.mode }
+    : null;
+  const source = docs.value[drag.fromDoc]?.pages[drag.fromIndex];
+  ghost.value = {
+    x: event.clientX,
+    y: event.clientY,
+    label: source?.kind === "pdf" ? `第 ${source.page} 页` : "图片页",
+  };
+}
+
+function onPointerUp() {
+  const drag = dragState.value;
+  const target = dropTarget.value;
+  dragState.value = null;
+  dropTarget.value = null;
+  ghost.value = null;
+  if (!drag?.active || !target) return;
+
+  const source = docs.value[drag.fromDoc]?.pages[drag.fromIndex];
+  if (!source) return;
+  const copy: PanelPage =
+    source.kind === "pdf"
+      ? {
+          id: nextId++,
+          kind: "pdf",
+          sourceDoc: source.sourceDoc,
+          page: source.page,
+        }
+      : { id: nextId++, kind: "image", path: source.path };
+
+  const next = docs.value.slice();
+  const dest = next[target.doc];
+  const pages = dest.pages.slice();
+  if (target.mode === "replace") {
+    pages.splice(target.index, 1, copy);
+  } else {
+    let at = target.mode === "before" ? target.index : target.index + 1;
+    if (drag.fromDoc === target.doc) {
+      if (drag.fromIndex < at) at -= 1;
+      pages.splice(drag.fromIndex, 1);
     }
-  },
-  { deep: false },
-);
+    pages.splice(at, 0, copy);
+  }
+  next[target.doc] = { ...dest, pages, dirty: true };
+  docs.value = next;
+
+  const action = target.mode === "replace" ? "替换" : "插入";
+  ElMessage.success(
+    `已${action}到${target.doc === 0 ? "左" : "右"}文档第 ${target.index + 1} 页位置`,
+  );
+}
+
+function onPointerCancel() {
+  dragState.value = null;
+  dropTarget.value = null;
+  ghost.value = null;
+}
 
 onMounted(async () => {
+  window.addEventListener("pointermove", onPointerMove);
+  window.addEventListener("pointerup", onPointerUp);
+  window.addEventListener("pointercancel", onPointerCancel);
   await nextTick();
   const [left, right] = pending.value ?? [];
   if (left) await loadDoc(0, left);
@@ -564,7 +524,9 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
-  setFileDropLogger(null);
+  window.removeEventListener("pointermove", onPointerMove);
+  window.removeEventListener("pointerup", onPointerUp);
+  window.removeEventListener("pointercancel", onPointerCancel);
   disposeDrop();
   thumbs.value.clear();
 });
@@ -572,6 +534,39 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="compose-page">
+    <div class="compose-toolbar">
+      <div class="toolbar-status">
+        <span class="toolbar-title">左右文档直接编辑</span>
+        <span class="muted-text">
+          拖拽页面到另一面板：上/下边缘插入，页面中央替换。编辑完成后覆盖原文件。
+        </span>
+        <span v-if="dirtyPanels.length" class="dirty-hint">
+          {{ dirtyPanels.join(" / ") }} 文档有未保存修改
+        </span>
+      </div>
+      <div class="toolbar-actions">
+        <el-button
+          size="small"
+          :disabled="!dirtyPanels.length"
+          @click="revertChanges"
+        >
+          撤销更改
+        </el-button>
+        <el-button size="small" :disabled="!hasDocs" @click="save(false)">
+          另存为…
+        </el-button>
+        <el-button
+          size="small"
+          type="primary"
+          :loading="busy"
+          :disabled="!dirtyPanels.length"
+          @click="save(true)"
+        >
+          保存并替换
+        </el-button>
+      </div>
+    </div>
+
     <div class="doc-row">
       <el-card
         v-for="(slot, index) in 2"
@@ -581,10 +576,15 @@ onBeforeUnmount(() => {
         :class="{ 'doc-drop': panelHover === index }"
         @dragover="onPanelDragOver(index, $event)"
       >
-        <template #header>{{ index === 0 ? "左文档" : "右文档" }}</template>
+        <template #header>
+          <div class="doc-head">
+            <span>{{ index === 0 ? "左文档" : "右文档" }}</span>
+            <span v-if="docs[index]?.dirty" class="dirty-dot" title="未保存" />
+          </div>
+        </template>
 
         <div class="toolbar">
-          <el-button @click="pickDoc(index)">
+          <el-button @click="pickDoc(index as 0 | 1)">
             {{ docs[index] ? "更换" : "选择 PDF" }}
           </el-button>
           <span class="file-name" :title="docs[index]?.path">
@@ -593,102 +593,33 @@ onBeforeUnmount(() => {
         </div>
 
         <div v-if="docs[index]" class="doc-meta">
-          <span class="muted-text">共 {{ docs[index].sizes.length }} 页</span>
-          <el-button text size="small" @click="addAllFromDoc(index)">
-            全部加入结果
-          </el-button>
+          <span class="muted-text">共 {{ docs[index].pages.length }} 页</span>
+          <span class="muted-text">原始 {{ docs[index].sizes.length }} 页</span>
         </div>
 
-        <div v-if="!docs[index]" class="doc-empty muted-text">
-          <span>拖入 PDF 或图片到这里</span>
-          <span class="doc-empty-sub">或点上方「选择 PDF」</span>
-        </div>
         <VirtualPageList
-          v-else
-          :doc="index"
-          :sizes="docs[index].sizes"
-          :thumb-src="panelThumbSrc"
-          @add="(doc, page) => pushFromPanel(doc, page, takePendingAction())"
-          @preview="
-            (doc, page) => previewItem({ id: -1, kind: 'pdf', doc, page })
-          "
-          @drag-start="onThumbDragStart"
-          @drag-end="onThumbDragEnd"
-          @visible="onVisiblePages"
+          :doc="index as 0 | 1"
+          :pages="docs[index]?.pages ?? []"
+          :sizes-of="sizesOf"
+          :thumb-src="thumbSrc"
+          :drop-target="dropTarget"
+          :dragging="!!dragState?.active"
+          @pointer-start="onPointerStart"
+          @preview="(_doc, item) => previewItem(item)"
+          @remove-page="removePage"
+          @move-page="movePage"
+          @visible="loadVisibleThumbs"
         />
       </el-card>
     </div>
 
-    <el-card shadow="never" class="form-card">
-      <template #header>
-        <div class="order-head">
-          <span>编辑结果 · 共 {{ totalPages }} 页</span>
-          <div class="order-actions">
-            <el-button
-              size="small"
-              :disabled="selectedIndex < 0"
-              @click="openSourcePicker('insert')"
-            >
-              插入到选中页之前
-            </el-button>
-            <el-button
-              size="small"
-              :disabled="selectedIndex < 0"
-              @click="openSourcePicker('replace')"
-            >
-              替换选中页
-            </el-button>
-            <el-button size="small" :disabled="!hasDocs" @click="pickOutput">
-              选择输出
-            </el-button>
-            <el-button
-              size="small"
-              type="primary"
-              :loading="busy"
-              :disabled="!hasDocs"
-              @click="save"
-            >
-              保存 PDF
-            </el-button>
-          </div>
-        </div>
-      </template>
-
-      <div class="result-hint muted-text">
-        {{
-          selectedIndex >= 0
-            ? `已选中第 ${selectedIndex + 1} 页：左右面板点页即替换它；拖入文件则按此页为落点插入。`
-            : "点选结果中的一页作为目标；左右面板点页默认追加到末尾。"
-        }}
-      </div>
-
-      <VirtualResultList
-        :items="order"
-        :thumb-src="thumbSrc"
-        :aspect="aspectOf"
-        :label="labelOf"
-        :selected-id="selectedId"
-        :drop-index="dropIndex"
-        @select="selectItem"
-        @preview="previewItem"
-        @remove="removeItem"
-        @move="moveItem"
-        @visible="onResultVisible"
-      />
-      <div v-if="output" class="result-line muted-text">输出：{{ output }}</div>
-      <div class="dnd-log">
-        <div class="dnd-log-head">
-          <span>拖放日志</span>
-          <el-button text size="small" @click="dndLogs = []">清空</el-button>
-        </div>
-        <div v-if="dndLogs.length === 0" class="muted-text">
-          尚未收到拖放事件。拖入后这里会显示每一步。
-        </div>
-        <div v-for="(line, i) in dndLogs" :key="i" class="dnd-log-line">
-          {{ line }}
-        </div>
-      </div>
-    </el-card>
+    <div
+      v-if="ghost"
+      class="drag-ghost"
+      :style="{ left: `${ghost.x}px`, top: `${ghost.y}px` }"
+    >
+      {{ ghost.label }}
+    </div>
 
     <el-dialog v-model="previewVisible" width="70%" top="4vh">
       <template #header>{{ previewLabel }}</template>
@@ -725,6 +656,37 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 12px;
 }
+.compose-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: var(--canvas);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--elevation-1);
+}
+.toolbar-status {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.toolbar-title {
+  font-size: var(--font-base);
+  font-weight: 600;
+}
+.toolbar-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.dirty-hint {
+  font-size: var(--font-xs);
+  color: var(--warning);
+  font-weight: 600;
+}
 .doc-row {
   display: flex;
   gap: 12px;
@@ -742,6 +704,17 @@ onBeforeUnmount(() => {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
+.doc-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dirty-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warning);
+}
 .toolbar {
   display: flex;
   align-items: center;
@@ -758,44 +731,26 @@ onBeforeUnmount(() => {
 }
 .doc-meta {
   display: flex;
-  align-items: center;
   justify-content: space-between;
   margin: 6px 0;
-}
-.doc-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: 190px;
-  border: 1.5px dashed var(--border-strong);
-  border-radius: var(--radius-md);
-  padding: 12px;
-  text-align: center;
-}
-.doc-empty-sub {
-  font-size: var(--font-xs);
-  color: var(--faint);
 }
 @container docrow (max-width: 680px) {
   .doc-row {
     flex-direction: column;
   }
 }
-.order-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.order-actions {
-  display: flex;
-  gap: 6px;
-}
-.result-line {
-  margin-top: 8px;
+.drag-ghost {
+  position: fixed;
+  z-index: 5000;
+  pointer-events: none;
+  transform: translate(12px, 12px);
+  padding: 6px 10px;
+  border-radius: var(--radius-md);
+  background: var(--canvas);
+  border: 1px solid var(--accent);
+  box-shadow: var(--elevation-3);
+  font-size: var(--font-xs);
+  color: var(--accent);
 }
 .preview-nav {
   display: flex;
@@ -814,36 +769,5 @@ onBeforeUnmount(() => {
 .preview-canvas img {
   height: auto;
   max-width: none;
-}
-</style>
-
-<style scoped>
-.dnd-log {
-  margin-top: 12px;
-  padding: 8px 10px;
-  border-top: 1px dashed var(--border);
-  max-height: 160px;
-  overflow-y: auto;
-  font-size: var(--font-xs);
-  line-height: 1.6;
-  color: var(--muted);
-}
-.dnd-log-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-weight: 600;
-  color: var(--text-secondary);
-  margin-bottom: 4px;
-}
-.dnd-log-line {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  word-break: break-all;
-}
-</style>
-
-<style scoped>
-.result-hint {
-  margin-bottom: 8px;
 }
 </style>
