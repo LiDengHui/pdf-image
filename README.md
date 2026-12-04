@@ -4,6 +4,7 @@ Cross-platform Rust CLI for PDF and image conversion utilities.
 
 ## Features
 
+- `PDF 页面编辑` (GUI, `/pdf/compose`) shows two PDFs side by side, lets you preview any page, insert single or multiple pages from either document into the result in any order, delete pages, and save a new PDF.
 - `print` opens the PDF print workspace: per-page thumbnails, page selection, full-page preview, and printing only the selected pages.
 - `p2i` converts a PDF into one grid PNG or per-page PNG files.
 - `i2p` merges images into a single PDF.

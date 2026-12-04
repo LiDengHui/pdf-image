@@ -133,6 +133,20 @@ pub struct PdfSplitPayload {
 }
 
 #[derive(serde::Deserialize, Debug)]
+pub struct PdfComposePayload {
+    pub primary: String,
+    pub extra: Vec<String>,
+    pub order: Vec<PdfPageRefPayload>,
+    pub output: String,
+}
+
+#[derive(serde::Deserialize, Debug)]
+pub struct PdfPageRefPayload {
+    pub doc: usize,
+    pub page: u32,
+}
+
+#[derive(serde::Deserialize, Debug)]
 pub struct PdfPrintPayload {
     pub input: String,
     pub pages: String,
@@ -293,6 +307,36 @@ fn fnv1a(path: &[u8], stamp: u64, size: u64) -> u64 {
         hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
     }
     hash
+}
+
+#[tauri::command]
+async fn pdf_compose(payload: PdfComposePayload) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if payload.output.trim().is_empty() {
+            return Err("请选择输出文件".to_string());
+        }
+        let order = payload
+            .order
+            .into_iter()
+            .map(|item| pdf_to_image::print::PageRef {
+                doc: item.doc,
+                page: item.page,
+            })
+            .collect::<Vec<_>>();
+        pdf_to_image::print::compose_pages(
+            std::path::Path::new(&payload.primary),
+            &payload
+                .extra
+                .iter()
+                .map(PathBuf::from)
+                .collect::<Vec<_>>(),
+            &order,
+            std::path::Path::new(&payload.output),
+        )
+        .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -894,6 +938,7 @@ pub fn run() {
             image2pdf,
             pdf_merge,
             pdf_split,
+            pdf_compose,
             pdf_print_page_sizes,
             pdf_print_render_page,
             pdf_print_list_printers,

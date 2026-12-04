@@ -21,6 +21,7 @@ import {
   MagicStick,
   Printer,
   Connection,
+  DocumentAdd,
 } from "@element-plus/icons-vue";
 import zhCn from "element-plus/es/locale/lang/zh-cn";
 import { ElNotification } from "element-plus";
@@ -134,6 +135,7 @@ const menuGroups = [
       { path: "/pdf/merge", label: "PDF 合并", icon: DocumentCopy },
       { path: "/pdf/split", label: "PDF 拆分", icon: Files },
       { path: "/pdf/print", label: "PDF 打印", icon: Printer },
+      { path: "/pdf/compose", label: "PDF 页面编辑", icon: DocumentAdd },
     ],
   },
   {

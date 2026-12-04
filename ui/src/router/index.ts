@@ -6,6 +6,7 @@ const PdfToImage = () => import("../views/PdfToImage.vue");
 const PdfMerge = () => import("../views/PdfMerge.vue");
 const PdfSplit = () => import("../views/PdfSplit.vue");
 const PdfPrint = () => import("../views/PdfPrint.vue");
+const PdfCompose = () => import("../views/PdfCompose.vue");
 const Image2Pdf = () => import("../views/Image2Pdf.vue");
 const ImageMerge = () => import("../views/ImageMerge.vue");
 const ImageCrop = () => import("../views/ImageCrop.vue");
@@ -38,6 +39,12 @@ export const routes = [
     name: "pdf-split",
     component: PdfSplit,
     meta: { label: "PDF 拆分", group: "PDF 工具" },
+  },
+  {
+    path: "/pdf/compose",
+    name: "pdf-compose",
+    component: PdfCompose,
+    meta: { label: "PDF 页面编辑", group: "PDF 工具" },
   },
   {
     path: "/pdf/print",

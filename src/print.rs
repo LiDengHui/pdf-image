@@ -1,9 +1,7 @@
-use std::collections::BTreeSet;
-use std::path::Path;
-#[cfg(windows)]
-use std::path::PathBuf;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
 
-use lopdf::{Dictionary, Document as LoDocument, Object};
+use lopdf::{Dictionary, Document as LoDocument, Object, ObjectId, dictionary};
 
 use crate::{AppError, Result};
 
@@ -155,6 +153,163 @@ pub fn extract_pages(input: &Path, pages: &[u32], output: &Path) -> Result<()> {
     }
     document.save(output)?;
     Ok(())
+}
+
+/// 打印/编辑时引用某份文档中的某一页（`doc` 为调用方传入的文档索引，`page` 为 1 基页码）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PageRef {
+    pub doc: usize,
+    pub page: u32,
+}
+
+/// 按 `order` 重建一份新 PDF：可重排、插入其他文档的页、通过省略实现删除。
+/// `primary` 是主文档；`extra` 中的文档按顺序编号为 1、2…，供 `PageRef.doc` 引用。
+/// `PageRef.doc == 0` 表示主文档。结果保留原始矢量内容。
+pub fn compose_pages(
+    primary: &Path,
+    extra: &[PathBuf],
+    order: &[PageRef],
+    output: &Path,
+) -> Result<()> {
+    if order.is_empty() {
+        return Err(AppError::PrintPdf("no pages left in the document".into()));
+    }
+
+    let mut sources = vec![LoDocument::load(primary)?];
+    for path in extra {
+        sources.push(LoDocument::load(path)?);
+    }
+
+    // 让各文档的对象编号互不重叠，复制时就不需要再维护 ID 映射。
+    let mut next_id = 1;
+    for document in &mut sources {
+        document.renumber_objects_with(next_id);
+        next_id = document.max_id + 1;
+    }
+
+    let page_index = sources
+        .iter()
+        .map(|document| document.get_pages())
+        .collect::<Vec<_>>();
+
+    let mut builder = LoDocument::with_version("1.5");
+    let mut kids = Vec::with_capacity(order.len());
+    let mut copied = BTreeSet::new();
+    let mut page_ids = Vec::with_capacity(order.len());
+
+    for reference in order {
+        let Some(page_id) = page_index
+            .get(reference.doc)
+            .and_then(|pages| pages.get(&reference.page))
+            .copied()
+        else {
+            return Err(AppError::PrintPdf(format!(
+                "page {} does not exist in document {}",
+                reference.page,
+                reference.doc + 1
+            )));
+        };
+        if copied.insert(page_id) {
+            collect_page_objects(
+                &sources[reference.doc],
+                page_id,
+                &mut builder.objects,
+                &mut BTreeSet::new(),
+            );
+        }
+        kids.push(Object::Reference(page_id));
+        page_ids.push(page_id);
+    }
+
+    // 新建节点必须分配在已复制对象之上，否则会和源文档的页对象 ID 冲突。
+    builder.max_id = builder
+        .objects
+        .keys()
+        .map(|(number, _)| *number)
+        .max()
+        .unwrap_or(0);
+    let pages_id = builder.new_object_id();
+    let catalog_id = builder.new_object_id();
+
+    // 页面必须指回新文档的 Pages 节点，不能保留旧文档的 Parent。
+    for id in &page_ids {
+        if let Some(Object::Dictionary(page)) = builder.objects.get_mut(id) {
+            page.set("Parent", pages_id);
+        }
+    }
+
+    builder.objects.insert(
+        pages_id,
+        Object::Dictionary(dictionary! {
+            "Type" => "Pages",
+            "Kids" => kids,
+            "Count" => page_ids.len() as i64
+        }),
+    );
+    builder.objects.insert(
+        catalog_id,
+        Object::Dictionary(dictionary! {
+            "Type" => "Catalog",
+            "Pages" => pages_id
+        }),
+    );
+    builder.trailer.set("Root", catalog_id);
+
+    builder.prune_objects();
+    builder.renumber_objects();
+    builder.adjust_zero_pages();
+    if let Some(parent) = output.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    builder.save(output)?;
+    Ok(())
+}
+
+/// 递归复制一页及其依赖对象；跳过 Parent，避免把整棵页面树拉进来。
+fn collect_page_objects(
+    document: &LoDocument,
+    page_id: ObjectId,
+    into: &mut BTreeMap<ObjectId, Object>,
+    visiting: &mut BTreeSet<ObjectId>,
+) {
+    if !visiting.insert(page_id) {
+        return;
+    }
+    let Ok(object) = document.get_object(page_id) else {
+        return;
+    };
+    let object = object.clone();
+    let mut references = Vec::new();
+    collect_references(&object, &mut references, true);
+    for reference in references {
+        collect_page_objects(document, reference, into, visiting);
+    }
+    into.insert(page_id, object);
+}
+
+fn collect_references(object: &Object, out: &mut Vec<ObjectId>, skip_parent: bool) {
+    match object {
+        Object::Reference(id) => out.push(*id),
+        Object::Array(values) => {
+            for value in values {
+                collect_references(value, out, false);
+            }
+        }
+        Object::Dictionary(dictionary) => {
+            for (key, value) in dictionary.iter() {
+                if skip_parent && key == b"Parent" {
+                    continue;
+                }
+                collect_references(value, out, skip_parent && key == b"Parent");
+            }
+        }
+        Object::Stream(stream) => {
+            for (_, value) in stream.dict.iter() {
+                collect_references(value, out, false);
+            }
+        }
+        _ => {}
+    }
 }
 
 /// 生成打印命令。纯逻辑，便于按平台断言。

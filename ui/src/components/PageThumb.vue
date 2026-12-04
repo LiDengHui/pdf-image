@@ -10,7 +10,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  toggle: [page: number, shift: boolean];
+  toggle: [page: number];
   preview: [page: number];
 }>();
 
@@ -20,12 +20,8 @@ const style = computed(() => ({
   aspectRatio: `${props.aspect || 0.707}`,
 }));
 
-function onClick(event: MouseEvent) {
-  if (event.shiftKey) {
-    emit("toggle", props.page, true);
-    return;
-  }
-  emit("toggle", props.page, false);
+function onClick() {
+  emit("toggle", props.page);
   emit("preview", props.page);
 }
 

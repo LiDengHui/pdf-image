@@ -18,7 +18,7 @@ import {
   ZoomOut,
 } from "@element-plus/icons-vue";
 import FileDropZone from "../components/FileDropZone.vue";
-import PdfPageThumb from "../components/PdfPageThumb.vue";
+import PageThumb from "../components/PageThumb.vue";
 import { useSessionState } from "../utils/sessionState";
 
 interface PageSizeDto {
@@ -500,7 +500,7 @@ onBeforeUnmount(() => {
                   top: `${firstVisibleRow * rowHeight}px`,
                 }"
               >
-                <PdfPageThumb
+                <PageThumb
                   v-for="page in visiblePages"
                   :key="page"
                   :page="page"

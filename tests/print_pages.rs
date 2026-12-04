@@ -1,7 +1,9 @@
 use std::path::{Path, PathBuf};
 
 use lopdf::{Document as LoDocument, Object, dictionary};
-use pdf_to_image::print::{PageSize, extract_pages, page_sizes, parse_page_ranges, print_plan};
+use pdf_to_image::print::{
+    PageRef, PageSize, compose_pages, extract_pages, page_sizes, parse_page_ranges, print_plan,
+};
 use tempfile::tempdir;
 
 #[test]
@@ -209,4 +211,83 @@ fn extract_pages_rejects_out_of_range_selection_without_writing() {
 
     assert!(extract_pages(&input, &[99], &output).is_err());
     assert!(!output.exists());
+}
+
+#[test]
+fn compose_pages_inserts_selected_pages_at_requested_position() {
+    let temp = tempdir().expect("temp dir");
+    let target = write_fixture_pdf(
+        temp.path(),
+        "target",
+        &[(100.0, 100.0), (200.0, 100.0), (300.0, 100.0)],
+    );
+    let source = write_fixture_pdf(
+        temp.path(),
+        "source",
+        &[(400.0, 100.0), (500.0, 100.0)],
+    );
+    let output = temp.path().join("composed.pdf");
+
+    // 把 source 的第 2 页插到 target 第 2 页之后（即新文档第 3 位）
+    compose_pages(
+        &target,
+        &[source.clone()],
+        &[
+            PageRef { doc: 0, page: 1 },
+            PageRef { doc: 0, page: 2 },
+            PageRef { doc: 1, page: 2 },
+            PageRef { doc: 0, page: 3 },
+        ],
+        &output,
+    )
+    .unwrap();
+
+    let widths = page_sizes(&output).unwrap().into_iter().map(|s| s.width).collect::<Vec<_>>();
+    assert_eq!(widths, vec![100.0, 200.0, 500.0, 300.0]);
+}
+
+#[test]
+fn compose_pages_supports_deleting_by_omission() {
+    let temp = tempdir().expect("temp dir");
+    let target = write_fixture_pdf(
+        temp.path(),
+        "delete",
+        &[(100.0, 100.0), (200.0, 100.0), (300.0, 100.0)],
+    );
+    let output = temp.path().join("deleted.pdf");
+
+    compose_pages(
+        &target,
+        &[],
+        &[PageRef { doc: 0, page: 1 }, PageRef { doc: 0, page: 3 }],
+        &output,
+    )
+    .unwrap();
+
+    let widths = page_sizes(&output).unwrap().into_iter().map(|s| s.width).collect::<Vec<_>>();
+    assert_eq!(widths, vec![100.0, 300.0]);
+}
+
+#[test]
+fn compose_pages_inserts_pages_from_two_documents_and_saves() {
+    let temp = tempdir().expect("temp dir");
+    let primary = write_fixture_pdf(temp.path(), "primary", &[(111.0, 100.0), (222.0, 100.0)]);
+    let secondary = write_fixture_pdf(temp.path(), "secondary", &[(333.0, 100.0), (444.0, 100.0)]);
+    let output = temp.path().join("merged-manual.pdf");
+
+    compose_pages(
+        &primary,
+        &[secondary.clone()],
+        &[
+            PageRef { doc: 0, page: 1 },
+            PageRef { doc: 1, page: 2 },
+            PageRef { doc: 1, page: 1 },
+            PageRef { doc: 0, page: 2 },
+        ],
+        &output,
+    )
+    .unwrap();
+
+    let widths = page_sizes(&output).unwrap().into_iter().map(|s| s.width).collect::<Vec<_>>();
+    assert_eq!(widths, vec![111.0, 444.0, 333.0, 222.0]);
 }
