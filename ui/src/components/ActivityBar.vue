@@ -1,104 +1,173 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { ElMessage } from "element-plus";
+import { ElMessage, ElMessageBox } from "element-plus";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import {
-  Bell,
   CircleCheck,
   CircleClose,
+  Clock,
   FolderOpened,
   Loading,
+  Remove,
 } from "@element-plus/icons-vue";
-import type { ProgressPayload } from "../App.vue";
-
-const props = defineProps<{
-  running: boolean;
-  tone: "neutral" | "running" | "success" | "error";
-  title: string;
-  detail: string;
-  progress: ProgressPayload | null;
-  logs: string[];
-  lastOutput: string | null;
-}>();
+import {
+  activeTask,
+  queuedCount,
+  recentTasks,
+  removeTask,
+  runningCount,
+  tasks,
+  type Task,
+} from "../utils/tasks";
 
 const open = ref(false);
 
-const percentage = computed(() => {
-  if (props.progress?.progress != null) {
-    return Math.round(props.progress.progress * 100);
-  }
-  return props.running ? null : 0;
-});
-
+const current = computed(() => activeTask.value);
 const summary = computed(() => {
-  if (props.tone === "running") {
-    return props.progress
-      ? `${props.progress.stage} ${props.progress.detail}`
-      : "处理中…";
+  if (current.value) {
+    const { stage, detail, progress } = current.value;
+    const text = [stage, detail].filter(Boolean).join(" ");
+    return text || "处理中…";
   }
-  return props.title;
+  if (queuedCount.value > 0) return `排队中 ${queuedCount.value} 个任务`;
+  const last = recentTasks.value[0];
+  if (last?.status === "success") return `最近完成：${last.kind}`;
+  if (last?.status === "error") return `最近失败：${last.kind}`;
+  return "准备就绪";
 });
 
-const fileName = computed(() => props.lastOutput?.split(/[\\/]/).pop() || "");
+const tone = computed(() => {
+  if (current.value) return "running";
+  if (recentTasks.value[0]?.status === "error") return "error";
+  if (recentTasks.value[0]?.status === "success") return "success";
+  return "neutral";
+});
 
-async function openOutput() {
-  if (!props.lastOutput) return;
+const percent = computed(() => {
+  const task = current.value;
+  if (!task || typeof task.progress !== "number") return null;
+  return Math.round(task.progress * 100);
+});
+
+const finished = computed(() =>
+  recentTasks.value.filter(
+    (task) => task.status !== "running" && task.status !== "queued",
+  ),
+);
+
+const statusIcon = (task: Task) => {
+  if (task.status === "success") return CircleCheck;
+  if (task.status === "error") return CircleClose;
+  if (task.status === "queued") return Clock;
+  return Loading;
+};
+
+const statusClass = (task: Task) => `task-${task.status}`;
+
+async function reveal(path: string) {
   try {
-    await revealItemInDir(props.lastOutput);
+    await revealItemInDir(path);
   } catch (error: any) {
     ElMessage.error(`打开输出位置失败：${error?.message || error}`);
   }
+}
+
+async function clearFinished() {
+  try {
+    await ElMessageBox.confirm(
+      "清空已结束的任务记录？运行中的任务不受影响。",
+      "清空记录",
+      {
+        confirmButtonText: "清空",
+        cancelButtonText: "取消",
+        type: "info",
+      },
+    );
+  } catch {
+    return;
+  }
+  const ids = finished.value.map((task) => task.id);
+  ids.forEach((id) => removeTask(id));
 }
 </script>
 
 <template>
   <div class="activity-bar" :class="[tone, { open }]">
     <button class="activity-summary" type="button" @click="open = !open">
-      <el-icon class="activity-icon">
-        <Loading v-if="tone === 'running'" class="spin" />
+      <el-icon class="activity-icon" :class="{ spin: tone === 'running' }">
+        <Loading v-if="tone === 'running'" />
         <CircleCheck v-else-if="tone === 'success'" />
         <CircleClose v-else-if="tone === 'error'" />
-        <Bell v-else />
+        <Clock v-else />
       </el-icon>
       <span class="activity-text">{{ summary }}</span>
-      <span v-if="running && percentage !== null" class="activity-percent"
-        >{{ percentage }}%</span
+      <span v-if="percent !== null" class="activity-percent"
+        >{{ percent }}%</span
       >
+      <span v-else-if="runningCount > 0" class="activity-percent">…</span>
       <span class="activity-toggle">{{ open ? "收起" : "详情" }}</span>
     </button>
 
     <el-progress
-      v-if="running"
+      v-if="tone === 'running'"
       class="activity-progress"
-      :percentage="percentage ?? 100"
-      :indeterminate="percentage === null"
+      :percentage="percent ?? 100"
+      :indeterminate="percent === null"
       :show-text="false"
       :status="tone === 'error' ? 'exception' : undefined"
     />
 
     <transition name="activity-slide">
       <div v-if="open" class="activity-detail">
-        <div v-if="detail" class="activity-hint">{{ detail }}</div>
-
-        <div v-if="lastOutput" class="activity-output">
-          <div class="activity-output-name">{{ fileName }}</div>
-          <div class="activity-output-path">{{ lastOutput }}</div>
-          <el-button
-            v-if="tone === 'success'"
-            size="small"
-            :icon="FolderOpened"
-            @click="openOutput"
+        <div v-if="finished.length" class="task-list">
+          <div class="task-list-head">
+            <span class="task-list-title">任务记录</span>
+            <el-button text size="small" @click="clearFinished"
+              >清空已完成</el-button
+            >
+          </div>
+          <div
+            v-for="task in finished"
+            :key="task.id"
+            class="task-row"
+            :class="statusClass(task)"
           >
-            显示位置
-          </el-button>
-        </div>
-
-        <div class="activity-logs">
-          <div v-if="logs.length === 0" class="activity-empty">暂无日志</div>
-          <div v-for="(log, i) in logs" :key="i" class="activity-log">
-            {{ log }}
+            <el-icon class="task-icon"
+              ><component :is="statusIcon(task)"
+            /></el-icon>
+            <div class="task-body">
+              <div class="task-title">{{ task.kind }}</div>
+              <div v-if="task.error" class="task-error">{{ task.error }}</div>
+              <div
+                v-else-if="task.output"
+                class="task-output"
+                :title="task.output"
+              >
+                {{ task.output }}
+              </div>
+            </div>
+            <div class="task-actions">
+              <el-button
+                v-if="task.output && task.status === 'success'"
+                text
+                size="small"
+                :icon="FolderOpened"
+                @click.stop="reveal(task.output)"
+              >
+                显示
+              </el-button>
+              <el-button
+                text
+                size="small"
+                :icon="Remove"
+                @click.stop="removeTask(task.id)"
+              />
+            </div>
           </div>
         </div>
+        <div v-else class="task-empty">暂无已完成任务</div>
+
+        <div v-if="tasks.length === 0" class="task-empty">还没有任务记录</div>
       </div>
     </transition>
   </div>
@@ -110,16 +179,14 @@ async function openOutput() {
   left: 50%;
   bottom: 14px;
   transform: translateX(-50%);
-  width: min(720px, calc(100vw - 48px));
+  width: min(760px, calc(100vw - 48px));
   z-index: 60;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.82);
+  background: var(--surface-glass);
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
-  border: 1px solid rgba(0, 0, 0, 0.07);
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.04),
-    0 8px 28px rgba(0, 0, 0, 0.1);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
   overflow: hidden;
 }
 .activity-summary {
@@ -138,18 +205,16 @@ async function openOutput() {
 .activity-icon {
   font-size: 15px;
   flex-shrink: 0;
+  color: var(--muted);
 }
 .activity-bar.running .activity-icon {
   color: var(--accent);
 }
 .activity-bar.success .activity-icon {
-  color: #34a853;
+  color: var(--success);
 }
 .activity-bar.error .activity-icon {
-  color: #d93025;
-}
-.activity-bar.neutral .activity-icon {
-  color: var(--muted);
+  color: var(--danger);
 }
 .activity-text {
   flex: 1;
@@ -170,47 +235,83 @@ async function openOutput() {
 .activity-progress {
   padding: 0 14px 8px;
 }
-.activity-progress :deep(.el-progress-bar__outer) {
-  background: rgba(0, 0, 0, 0.06);
-}
 .activity-detail {
-  max-height: 300px;
+  max-height: 320px;
   overflow-y: auto;
-  padding: 2px 14px 12px;
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  padding: 4px 14px 12px;
+  border-top: 1px solid var(--border);
 }
-.activity-hint {
-  padding: 8px 0 6px;
-  font-size: 12px;
+.task-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0 2px;
+}
+.task-list-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--muted);
 }
-.activity-output {
-  padding: 8px 0;
-  border-top: 1px dashed rgba(0, 0, 0, 0.07);
+.task-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 0;
+  border-top: 1px solid var(--border-subtle);
 }
-.activity-output-name {
+.task-row:first-of-type {
+  border-top: none;
+}
+.task-icon {
+  font-size: 14px;
+  margin-top: 1px;
+  flex-shrink: 0;
+}
+.task-success .task-icon {
+  color: var(--success);
+}
+.task-error .task-icon {
+  color: var(--danger);
+}
+.task-body {
+  flex: 1;
+  min-width: 0;
+}
+.task-title {
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 500;
 }
-.activity-output-path {
+.task-output,
+.task-error {
   font-size: 11px;
   color: var(--muted);
-  word-break: break-all;
-  margin: 2px 0 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.activity-logs {
-  max-height: 150px;
-  overflow-y: auto;
-  border-top: 1px dashed rgba(0, 0, 0, 0.07);
-  padding-top: 6px;
+.task-error {
+  color: var(--danger);
 }
-.activity-log {
-  font-size: 11.5px;
-  color: var(--muted);
-  line-height: 1.65;
-  word-break: break-all;
+.task-actions {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 0.12s ease;
 }
-.activity-empty {
+.task-row:hover .task-actions,
+.task-row:focus-within .task-actions {
+  opacity: 1;
+}
+@media (hover: none) {
+  .task-actions {
+    opacity: 1;
+  }
+}
+.task-empty {
+  padding: 12px 0;
   font-size: 11.5px;
   color: var(--muted);
 }

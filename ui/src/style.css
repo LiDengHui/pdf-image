@@ -63,6 +63,75 @@
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08);
+  --border-subtle: rgba(0, 0, 0, 0.05);
+  --surface-glass: rgba(255, 255, 255, 0.82);
+}
+
+/* ===== 深色：只覆盖语义层，组件与业务样式零改动 ===== */
+:root[data-theme="dark"] {
+  --bg: #1c1c1e;
+  --canvas: #232326;
+  --sidebar-bg: rgba(30, 30, 33, 0.72);
+  --surface-subtle: #2a2a2e;
+  --text: #f5f5f7;
+  --text-secondary: #d6d6db;
+  --muted: #a1a1a8;
+  --faint: #86868b;
+  --accent: #4a9eff;
+  --accent-soft: rgba(74, 158, 255, 0.16);
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --surface-glass: rgba(36, 36, 40, 0.86);
+  --success: #4ade80;
+  --danger: #ff6b60;
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 4px 20px rgba(0, 0, 0, 0.55);
+
+  --gray-100: #2e2e33;
+  --gray-200: #3a3a40;
+  --gray-300: #4a4a52;
+  --gray-50: #2a2a2e;
+
+  --el-bg-color: var(--canvas);
+  --el-bg-color-overlay: #2a2a2f;
+  --el-text-color-primary: var(--text);
+  --el-text-color-regular: var(--text-secondary);
+  --el-border-color: var(--border);
+  --el-border-color-light: var(--border);
+  --el-border-color-lighter: var(--border-subtle);
+  --el-fill-color-blank: var(--canvas);
+  --el-fill-color-light: var(--surface-subtle);
+  --el-mask-color: rgba(0, 0, 0, 0.6);
+}
+
+/* 系统要求降低透明度时，磨砂退化为实色，保证可读 */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --sidebar-bg: var(--gray-100);
+    --surface-glass: var(--canvas);
+  }
+  .app-titlebar,
+  .app-nav,
+  .activity-bar {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* 系统要求更高对比度时，边框与文字加压 */
+@media (prefers-contrast: more) {
+  :root {
+    --border: rgba(0, 0, 0, 0.28);
+    --border-strong: rgba(0, 0, 0, 0.5);
+    --muted: var(--gray-800);
+  }
+  :root[data-theme="dark"] {
+    --border: rgba(255, 255, 255, 0.32);
+    --border-strong: rgba(255, 255, 255, 0.55);
+    --muted: #d0d0d6;
+  }
 }
 
 /* ===== Element Plus 变量覆盖 ===== */
@@ -176,7 +245,7 @@ body {
   padding: 0 14px;
   flex-shrink: 0;
   border-bottom: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.78);
+  background: var(--surface-glass);
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
 }
@@ -194,6 +263,18 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.app-queue {
+  margin-left: auto;
+  font-size: var(--font-xs);
+  color: var(--muted);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+}
+.app-queue.running {
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .app-body {
@@ -213,7 +294,7 @@ body {
   background: var(--sidebar-bg);
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
-  border-right: 1px solid rgba(0, 0, 0, 0.06);
+  border-right: 1px solid var(--border-subtle);
 }
 
 /* 主内容：唯一滚动容器 */
@@ -530,4 +611,24 @@ body {
   .main-area {
     padding: 14px 14px 88px;
   }
+}
+
+/* 外观切换按钮：低调的小胶囊，点击循环 跟随系统 → 浅色 → 深色 */
+.app-theme {
+  margin-left: 8px;
+  padding: 2px 9px;
+  font-size: var(--font-xs);
+  color: var(--muted);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    color 0.12s ease,
+    background 0.12s ease,
+    border-color 0.12s ease;
+}
+.app-theme:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
 }

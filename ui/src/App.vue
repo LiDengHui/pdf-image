@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, provide, onMounted } from "vue";
+import { computed, onMounted, provide, ref } from "vue";
 import { useRoute } from "vue-router";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -8,6 +8,21 @@ import { ElNotification } from "element-plus";
 import { setRouteGuards } from "./router";
 import AppSidebar from "./components/AppSidebar.vue";
 import ActivityBar from "./components/ActivityBar.vue";
+import {
+  activeTask,
+  applyProgress,
+  isBusy,
+  queuedCount,
+  runningCount,
+  submitTask,
+  taskLog,
+  tasks,
+} from "./utils/tasks";
+import {
+  APPEARANCE_LABELS,
+  appearance,
+  cycleAppearance,
+} from "./utils/appearance";
 
 export interface ProgressPayload {
   stage: string;
@@ -17,69 +32,44 @@ export interface ProgressPayload {
 
 const route = useRoute();
 
-const running = ref(false);
-const statusTone = ref<"neutral" | "running" | "success" | "error">("neutral");
-const statusTitle = ref("准备就绪");
-const statusDetail = ref(
-  "选择一个功能后，可以用按钮选择文件，也可以把文件拖到左侧投放区。",
+const running = computed(() => isBusy.value);
+const currentLabel = computed(
+  () => (route.meta.label as string | undefined) ?? "工作区",
 );
-const progress = ref<ProgressPayload | null>(null);
-const logs = ref<string[]>([]);
-const lastOutput = ref<string | null>(null);
 
-function setStatus(
-  tone: "neutral" | "running" | "success" | "error",
-  title: string,
-  detail: string,
-) {
-  statusTone.value = tone;
-  statusTitle.value = title;
-  statusDetail.value = detail;
-}
-
-function pushLog(msg: string) {
-  logs.value.push(msg);
-  if (logs.value.length > 50) logs.value.shift();
-}
-
-async function runCommand(command: string, payload: unknown) {
-  if (running.value) return;
-  running.value = true;
-  progress.value = null;
-  logs.value = [];
-  setStatus("running", "正在执行", "任务已开始，请等待...");
-  pushLog(`开始执行 ${command}`);
-
-  try {
-    const result = await invoke(command, { payload });
-    setStatus("success", "执行完成", "任务已执行成功。");
-    pushLog("执行完成");
-    const p = payload as any;
-    if (typeof result === "string" && result) lastOutput.value = result;
-    else if (p?.output) lastOutput.value = p.output;
-    else if (p?.inputs?.length === 1 && typeof p.inputs[0] === "string") {
-      lastOutput.value = p.inputs[0];
-    }
-  } catch (e: any) {
-    const msg = typeof e === "string" ? e : e?.message || String(e);
-    setStatus("error", "执行失败", msg);
-    pushLog(`执行失败: ${msg}`);
-  } finally {
-    running.value = false;
+function outputOf(payload: any, result: unknown): string | null {
+  if (typeof result === "string" && result) return result;
+  if (payload?.output) return payload.output;
+  if (payload?.inputs?.length === 1 && typeof payload.inputs[0] === "string") {
+    return payload.inputs[0];
   }
+  return null;
 }
 
-// 仅在 Tauri 桌面环境中监听进度事件；浏览器预览时跳过，避免控制台报错
-if ("__TAURI_INTERNALS__" in window) {
-  listen<ProgressPayload>("progress", (event) => {
-    progress.value = event.payload;
-    const msg = event.payload.detail
-      ? `${event.payload.stage} ${event.payload.detail}`
-      : event.payload.stage;
-    pushLog(msg);
+/** 提交到任务队列；同名命令再提交会排队而不是被拒绝。 */
+function runCommand(command: string, payload: unknown) {
+  return submitTask({
+    kind: command,
+    title: command,
+    run: async () => {
+      const task = activeTask.value;
+      const result = await invoke(command, { payload });
+      const output = outputOf(payload, result);
+      if (task && output) task.output = output;
+      return result;
+    },
   });
+}
 
-  // 作息时间表到点提醒：任意页面都弹应用内通知，并记录到右侧日志
+function pushLog(message: string) {
+  const task = activeTask.value;
+  if (task) taskLog(task, message);
+}
+
+// 仅在 Tauri 桌面环境中监听事件；浏览器预览时跳过，避免控制台报错
+if ("__TAURI_INTERNALS__" in window) {
+  listen<ProgressPayload>("progress", (event) => applyProgress(event.payload));
+
   listen<{ time: string; label: string }>("schedule-reminder", (event) => {
     const { time, label } = event.payload;
     ElNotification({
@@ -89,26 +79,21 @@ if ("__TAURI_INTERNALS__" in window) {
       duration: 8000,
       position: "bottom-right",
     });
-    pushLog(`作息提醒 ${time}：${label}`);
   });
 }
 
 provide("runCommand", runCommand);
 provide("running", running);
-provide("setStatus", setStatus);
 provide("pushLog", pushLog);
-provide("lastOutput", lastOutput);
+provide("tasks", tasks);
 
 onMounted(() => {
+  // 任务改为队列后不再阻止切页，守卫只作为占位保持兼容
   setRouteGuards(
-    () => running.value,
-    (tone, title, detail) => setStatus(tone, title, detail),
+    () => false,
+    () => undefined,
   );
 });
-
-const currentLabel = computed(
-  () => (route.meta.label as string | undefined) ?? "工作区",
-);
 </script>
 
 <template>
@@ -118,6 +103,15 @@ const currentLabel = computed(
         <span class="app-name">dhlr</span>
         <span class="app-divider">/</span>
         <span class="app-current">{{ currentLabel }}</span>
+        <span v-if="queuedCount > 0" class="app-queue"
+          >排队 {{ queuedCount }}</span
+        >
+        <span v-else-if="runningCount > 0" class="app-queue running"
+          >执行中</span
+        >
+        <button class="app-theme" type="button" @click="cycleAppearance">
+          {{ APPEARANCE_LABELS[appearance] }}
+        </button>
       </header>
       <div class="app-body">
         <nav class="app-nav">
@@ -133,15 +127,7 @@ const currentLabel = computed(
           <router-view />
         </main>
       </div>
-      <ActivityBar
-        :running="running"
-        :tone="statusTone"
-        :title="statusTitle"
-        :detail="statusDetail"
-        :progress="progress"
-        :logs="logs"
-        :last-output="lastOutput"
-      />
+      <ActivityBar />
     </div>
   </el-config-provider>
 </template>
