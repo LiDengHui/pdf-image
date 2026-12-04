@@ -8,6 +8,7 @@ import { ElNotification } from "element-plus";
 import { setRouteGuards } from "./router";
 import AppSidebar from "./components/AppSidebar.vue";
 import ActivityBar from "./components/ActivityBar.vue";
+import CommandPalette from "./components/CommandPalette.vue";
 import {
   activeTask,
   applyProgress,
@@ -128,6 +129,7 @@ onMounted(() => {
         </main>
       </div>
       <ActivityBar />
+      <CommandPalette />
     </div>
   </el-config-provider>
 </template>

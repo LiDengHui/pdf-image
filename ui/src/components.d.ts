@@ -13,6 +13,7 @@ declare module 'vue' {
   export interface GlobalComponents {
     ActivityBar: typeof import('./components/ActivityBar.vue')['default']
     AppSidebar: typeof import('./components/AppSidebar.vue')['default']
+    CommandPalette: typeof import('./components/CommandPalette.vue')['default']
     ConfirmContent: typeof import('./components/dialogs/ConfirmContent.vue')['default']
     ElAlert: typeof import('element-plus/es')['ElAlert']
     ElButton: typeof import('element-plus/es')['ElButton']

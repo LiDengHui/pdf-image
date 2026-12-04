@@ -16,6 +16,7 @@ const PdfSplit = () => import("../views/PdfSplit.vue");
 const PdfPrint = () => import("../views/PdfPrint.vue");
 const PdfCompose = () => import("../views/PdfCompose.vue");
 const Word2Pdf = () => import("../views/Word2Pdf.vue");
+const HomeView = () => import("../views/HomeView.vue");
 const Image2Pdf = () => import("../views/Image2Pdf.vue");
 const ImageMerge = () => import("../views/ImageMerge.vue");
 const ImageCrop = () => import("../views/ImageCrop.vue");
@@ -30,7 +31,12 @@ const LeaveView = () => import("../views/LeaveView.vue");
 const DialogDemo = () => import("../views/DialogDemo.vue");
 
 export const routes = [
-  { path: "/", redirect: "/pdf/to-image" },
+  {
+    path: "/",
+    name: "home",
+    component: HomeView,
+    meta: { label: "开始", desc: "拖入文件，或从收藏与侧栏进入具体功能。" },
+  },
   {
     path: "/pdf/to-image",
     name: "pdf-to-image",

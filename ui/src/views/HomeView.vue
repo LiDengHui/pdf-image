@@ -1,0 +1,341 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import { useRouter } from "vue-router";
+import { invoke } from "@tauri-apps/api/core";
+import { ElMessage } from "element-plus";
+import {
+  Document,
+  DocumentCopy,
+  Files,
+  Printer,
+  UploadFilled,
+  EditPen,
+  Picture,
+} from "@element-plus/icons-vue";
+import { favorites } from "../utils/favorites";
+import { findNavItem } from "../utils/nav";
+import type { NavItem } from "../utils/nav";
+
+const router = useRouter();
+const dragging = ref(false);
+
+const favoriteItems = computed(() =>
+  favorites.value
+    .map((path) => findNavItem(path))
+    .filter((item): item is NavItem => !!item),
+);
+
+function kindOf(path: string): "pdf" | "word" | "markdown" | "image" | "other" {
+  const lower = path.toLowerCase();
+  if (lower.endsWith(".pdf")) return "pdf";
+  if (lower.endsWith(".docx")) return "word";
+  if (
+    lower.endsWith(".md") ||
+    lower.endsWith(".markdown") ||
+    lower.endsWith(".txt")
+  )
+    return "markdown";
+  if (/\.(png|jpe?g|svg|webp|bmp)$/.test(lower)) return "image";
+  return "other";
+}
+
+const fileKinds = computed(() => {
+  const kinds = new Set<string>();
+  for (const path of detectPaths.value) kinds.add(kindOf(path));
+  return kinds;
+});
+
+const detectPaths = ref<string[]>([]);
+
+const suggestions = computed(() => {
+  const kinds = fileKinds.value;
+  const out: { icon: unknown; label: string; desc: string; to: string }[] = [];
+  if (kinds.has("pdf")) {
+    out.push(
+      {
+        icon: Document,
+        label: "PDF 转图片",
+        desc: "导出成网格长图或逐页 PNG",
+        to: "/pdf/to-image",
+      },
+      {
+        icon: Files,
+        label: "PDF 拆分",
+        desc: "按页码把文档拆成多份",
+        to: "/pdf/split",
+      },
+      {
+        icon: DocumentCopy,
+        label: "PDF 合并",
+        desc: "与其他 PDF 合并成一个文件",
+        to: "/pdf/merge",
+      },
+      {
+        icon: Printer,
+        label: "PDF 打印",
+        desc: "勾选页面后打印选中页",
+        to: "/pdf/print",
+      },
+    );
+  }
+  if (kinds.has("word")) {
+    out.push({
+      icon: Document,
+      label: "Word 转 PDF",
+      desc: "同名同目录输出 PDF",
+      to: "/word/to-pdf",
+    });
+  }
+  if (kinds.has("markdown")) {
+    out.push(
+      {
+        icon: EditPen,
+        label: "Markdown 转 PDF",
+        desc: "排版后输出 PDF",
+        to: "/md/to-pdf",
+      },
+      {
+        icon: EditPen,
+        label: "Markdown 转 Word",
+        desc: "转成 docx 保留公式与图",
+        to: "/md/to-docx",
+      },
+    );
+  }
+  if (kinds.has("image")) {
+    out.push(
+      {
+        icon: Picture,
+        label: "图片转 PDF",
+        desc: "合成一个 PDF",
+        to: "/image/to-pdf",
+      },
+      {
+        icon: Picture,
+        label: "图片合并",
+        desc: "纵向拼成一张长图",
+        to: "/image/merge",
+      },
+    );
+  }
+  return out;
+});
+
+async function pickFiles() {
+  const paths = await invoke<string[]>("select_files", { filter: "all" });
+  if (!paths?.length) return;
+  detectPaths.value = paths;
+  const first = suggestions.value[0];
+  if (first) {
+    ElMessage.success(`检测到 ${paths.length} 个文件，推荐：${first.label}`);
+  }
+}
+
+async function pickFolder() {
+  const path = await invoke<string | null>("select_folder");
+  if (!path) return;
+  detectPaths.value = [path];
+  const first = suggestions.value[0];
+  if (first) ElMessage.success(`已选择目录，推荐：${first.label}`);
+}
+
+function onDragOver(event: DragEvent) {
+  event.preventDefault();
+  dragging.value = true;
+}
+
+function onDragLeave() {
+  dragging.value = false;
+}
+
+function onDrop(event: DragEvent) {
+  event.preventDefault();
+  dragging.value = false;
+  const files = Array.from(event.dataTransfer?.files || [])
+    .map((file) => (file as any).path as string)
+    .filter(Boolean);
+  if (!files.length) return;
+  detectPaths.value = files;
+  const first = suggestions.value[0];
+  if (first)
+    ElMessage.success(`检测到 ${files.length} 个文件，推荐：${first.label}`);
+}
+
+function go(path: string) {
+  void router.push(path);
+}
+</script>
+
+<template>
+  <div class="home">
+    <section
+      class="home-hero"
+      :class="{ dragging }"
+      @dragover="onDragOver"
+      @dragleave="onDragLeave"
+      @drop="onDrop"
+    >
+      <el-icon class="home-hero-icon"><UploadFilled /></el-icon>
+      <h1 class="home-hero-title">拖入文件开始</h1>
+      <p class="home-hero-hint">
+        PDF、Word、图片都可以；也可以直接选择文件或目录，我们会推荐合适的处理方式。
+      </p>
+      <div class="home-hero-actions">
+        <el-button @click="pickFiles">选择文件</el-button>
+        <el-button @click="pickFolder">选择目录</el-button>
+        <el-button text @click="go('/pdf/to-image')">直接浏览功能</el-button>
+      </div>
+    </section>
+
+    <section v-if="suggestions.length" class="home-block">
+      <div class="home-block-title">根据你的文件</div>
+      <div class="home-cards">
+        <button
+          v-for="item in suggestions"
+          :key="item.to + item.label"
+          type="button"
+          class="home-card"
+          @click="go(item.to)"
+        >
+          <el-icon class="home-card-icon"
+            ><component :is="item.icon"
+          /></el-icon>
+          <div class="home-card-body">
+            <div class="home-card-label">{{ item.label }}</div>
+            <div class="home-card-desc">{{ item.desc }}</div>
+          </div>
+          <span class="home-card-arrow">→</span>
+        </button>
+      </div>
+    </section>
+
+    <section v-if="favoriteItems.length" class="home-block">
+      <div class="home-block-title">收藏</div>
+      <div class="home-cards">
+        <button
+          v-for="item in favoriteItems"
+          :key="item.path"
+          type="button"
+          class="home-card"
+          @click="go(item.path)"
+        >
+          <el-icon class="home-card-icon"
+            ><component :is="item.icon"
+          /></el-icon>
+          <div class="home-card-body">
+            <div class="home-card-label">{{ item.label }}</div>
+          </div>
+          <span class="home-card-arrow">→</span>
+        </button>
+      </div>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.home-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 44px 24px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-xl);
+  background: var(--canvas);
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+.home-hero.dragging {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.home-hero-icon {
+  font-size: 30px;
+  color: var(--accent);
+}
+.home-hero-title {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.home-hero-hint {
+  max-width: 42ch;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.home-hero-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.home-block-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.home-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 8px;
+}
+.home-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--canvas);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.12s ease,
+    box-shadow 0.12s ease,
+    transform 0.12s ease;
+}
+.home-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}
+.home-card:active {
+  transform: scale(0.995);
+}
+.home-card-icon {
+  font-size: 17px;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.home-card-body {
+  flex: 1;
+  min-width: 0;
+}
+.home-card-label {
+  font-size: 13px;
+  font-weight: 500;
+}
+.home-card-desc {
+  font-size: 11.5px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-card-arrow {
+  color: var(--faint);
+  font-size: 13px;
+}
+</style>

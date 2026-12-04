@@ -675,6 +675,13 @@ async fn select_files(app: tauri::AppHandle, filter: String) -> Result<Vec<Strin
         builder = builder.add_filter("Images", &["png", "jpg", "jpeg"]);
     } else if filter == "markdown" {
         builder = builder.add_filter("Markdown", &["md", "markdown"]);
+    } else if filter == "docx" {
+        builder = builder.add_filter("Word 文档", &["docx"]);
+    } else if filter == "all" {
+        builder = builder.add_filter(
+            "支持的文档",
+            &["pdf", "docx", "md", "markdown", "txt", "png", "jpg", "jpeg"],
+        );
     } else if filter == "md2pdf" {
         builder = builder.add_filter(
             "支持的文档",

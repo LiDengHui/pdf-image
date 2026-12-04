@@ -1,122 +1,181 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useRoute } from "vue-router";
-import {
-  Document,
-  DocumentCopy,
-  Files,
-  Picture,
-  Collection,
-  Crop,
-  Setting,
-  Monitor,
-  AlarmClock,
-  Notebook,
-  MagicStick,
-  Printer,
-  Connection,
-  DocumentAdd,
-  EditPen,
-  EditPen as MarkdownIcon,
-} from "@element-plus/icons-vue";
-
-interface NavItem {
-  path: string;
-  label: string;
-  icon: unknown;
-}
-
-interface NavSection {
-  key: string;
-  label: string;
-  items: NavItem[];
-}
-
-const sections: NavSection[] = [
-  {
-    key: "pdf",
-    label: "PDF",
-    items: [
-      { path: "/pdf/to-image", label: "转图片", icon: Document },
-      { path: "/pdf/merge", label: "合并", icon: DocumentCopy },
-      { path: "/pdf/split", label: "拆分", icon: Files },
-      { path: "/pdf/compose", label: "页面编辑", icon: DocumentAdd },
-      { path: "/pdf/print", label: "打印", icon: Printer },
-    ],
-  },
-  {
-    key: "image",
-    label: "图片",
-    items: [
-      { path: "/image/to-pdf", label: "转 PDF", icon: Picture },
-      { path: "/image/merge", label: "合并", icon: Collection },
-      { path: "/image/crop", label: "裁剪", icon: Crop },
-      { path: "/image/crop2", label: "剪裁二", icon: Crop },
-    ],
-  },
-  {
-    key: "doc",
-    label: "文档",
-    items: [
-      { path: "/word/to-pdf", label: "Word 转 PDF", icon: Document },
-      { path: "/md/to-docx", label: "Markdown 转 Word", icon: MarkdownIcon },
-      { path: "/md/to-pdf", label: "Markdown 转 PDF", icon: EditPen },
-    ],
-  },
-  {
-    key: "system",
-    label: "系统",
-    items: [
-      { path: "/system", label: "环境配置", icon: Setting },
-      { path: "/system/process", label: "进程管理", icon: Monitor },
-      { path: "/system/schedule", label: "作息时间表", icon: AlarmClock },
-      { path: "/system/network-split", label: "网络分流", icon: Connection },
-    ],
-  },
-  {
-    key: "other",
-    label: "其他",
-    items: [
-      { path: "/leave", label: "请假登记", icon: Notebook },
-      { path: "/demo/dialog", label: "弹框示例", icon: MagicStick },
-    ],
-  },
-];
+import { useRoute, useRouter } from "vue-router";
+import { Search, Star, StarFilled } from "@element-plus/icons-vue";
+import { ElMessage } from "element-plus";
+import { navSections, findNavItem } from "../utils/nav";
+import type { NavItem } from "../utils/nav";
+import { favorites, isFavorite, toggleFavorite } from "../utils/favorites";
+import { emit } from "../utils/bus";
 
 const route = useRoute();
+const router = useRouter();
+
 const activePath = computed(() => route.path);
+
+const favoriteItems = computed(() =>
+  favorites.value
+    .map((path) => findNavItem(path))
+    .filter((item): item is NavItem => !!item),
+);
+
+const homeItem: NavItem = {
+  path: "/",
+  label: "开始",
+  icon: Search,
+  keywords: ["首页", "开始", "home"],
+};
+
+const sectionLabel = (item: NavItem) =>
+  navSections.find((section) =>
+    section.items.some((entry) => entry.path === item.path),
+  )?.label ?? "";
+
+function go(item: NavItem) {
+  void router.push(item.path);
+}
+
+function star(item: NavItem, event: MouseEvent) {
+  event.preventDefault();
+  event.stopPropagation();
+  const added = toggleFavorite(item.path);
+  ElMessage.success(
+    added ? `已收藏「${item.label}」` : `已取消收藏「${item.label}」`,
+  );
+}
+
+function openPalette() {
+  emit("open-palette");
+}
+
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 </script>
 
 <template>
-  <nav class="app-sidebar">
-    <div v-for="section in sections" :key="section.key" class="nav-section">
-      <div class="nav-section-label">{{ section.label }}</div>
-      <router-link
-        v-for="item in section.items"
+  <div class="sidebar-body">
+    <button
+      type="button"
+      class="nav-item home-item"
+      :class="{ active: activePath === '/' }"
+      @click="go(homeItem)"
+    >
+      <el-icon class="nav-icon"><component :is="homeItem.icon" /></el-icon>
+      <span class="nav-text">开始</span>
+    </button>
+
+    <button class="sidebar-search" type="button" @click="openPalette">
+      <el-icon><Search /></el-icon>
+      <span>搜索功能</span>
+      <kbd>{{ isMac ? "⌘K" : "Ctrl K" }}</kbd>
+    </button>
+
+    <div v-if="favoriteItems.length" class="nav-section">
+      <div class="nav-section-label">
+        <el-icon class="star-mark"><StarFilled /></el-icon>
+        收藏
+      </div>
+      <button
+        v-for="item in favoriteItems"
         :key="item.path"
-        :to="item.path"
+        type="button"
         class="nav-item"
         :class="{ active: activePath === item.path }"
+        @click="go(item)"
       >
         <el-icon class="nav-icon"><component :is="item.icon" /></el-icon>
         <span class="nav-text">{{ item.label }}</span>
-      </router-link>
+        <span
+          class="nav-star on"
+          role="button"
+          tabindex="0"
+          title="取消收藏"
+          @click="star(item, $event)"
+          @keydown.enter.prevent="star(item, $event as any)"
+        >
+          <el-icon><StarFilled /></el-icon>
+        </span>
+      </button>
     </div>
-  </nav>
+
+    <div v-for="section in navSections" :key="section.key" class="nav-section">
+      <div class="nav-section-label">{{ section.label }}</div>
+      <button
+        v-for="item in section.items"
+        :key="item.path"
+        type="button"
+        class="nav-item"
+        :class="{ active: activePath === item.path }"
+        @click="go(item)"
+      >
+        <el-icon class="nav-icon"><component :is="item.icon" /></el-icon>
+        <span class="nav-text">{{ item.label }}</span>
+        <span
+          class="nav-star"
+          :class="{ on: isFavorite(item.path) }"
+          role="button"
+          tabindex="0"
+          :title="isFavorite(item.path) ? '取消收藏' : '收藏到侧栏顶部'"
+          @click="star(item, $event)"
+          @keydown.enter.prevent="star(item, $event as any)"
+        >
+          <el-icon>
+            <StarFilled v-if="isFavorite(item.path)" />
+            <Star v-else />
+          </el-icon>
+        </span>
+      </button>
+    </div>
+  </div>
 </template>
 
 <style scoped>
-.app-sidebar {
-  width: 208px;
-  flex-shrink: 0;
-  padding: 6px 10px 16px;
+.sidebar-body {
+  padding: 8px 10px 16px;
   overflow-y: auto;
-  background: transparent;
+}
+.home-item {
+  margin-bottom: 8px;
+}
+.sidebar-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 6px 10px;
+  margin-bottom: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--canvas);
+  color: var(--muted);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition:
+    border-color 0.12s ease,
+    color 0.12s ease;
+}
+.sidebar-search:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.sidebar-search span {
+  flex: 1;
+  text-align: left;
+}
+.sidebar-search kbd {
+  font-family: inherit;
+  font-size: 10.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
 }
 .nav-section + .nav-section {
-  margin-top: 14px;
+  margin-top: 12px;
 }
 .nav-section-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   padding: 6px 10px 4px;
   font-size: 11px;
   font-weight: 600;
@@ -124,22 +183,33 @@ const activePath = computed(() => route.path);
   text-transform: uppercase;
   color: var(--muted);
 }
+.star-mark {
+  font-size: 10px;
+  color: #e8a33d;
+}
 .nav-item {
   display: flex;
   align-items: center;
   gap: 9px;
+  width: 100%;
   height: 28px;
   padding: 0 10px;
+  border: none;
   border-radius: 7px;
+  background: transparent;
   color: var(--text);
-  text-decoration: none;
   font-size: 13px;
+  text-align: left;
+  cursor: pointer;
   transition:
     background 0.12s ease,
     color 0.12s ease;
 }
 .nav-item:hover {
   background: rgba(0, 0, 0, 0.045);
+}
+:root[data-theme="dark"] .nav-item:hover {
+  background: rgba(255, 255, 255, 0.07);
 }
 .nav-item.active {
   background: var(--accent-soft);
@@ -155,8 +225,28 @@ const activePath = computed(() => route.path);
   color: var(--accent);
 }
 .nav-text {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.nav-star {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 4px;
+  color: var(--faint);
+  opacity: 0;
+  transition:
+    opacity 0.12s ease,
+    color 0.12s ease;
+}
+.nav-item:hover .nav-star,
+.nav-item:focus-within .nav-star,
+.nav-star.on {
+  opacity: 1;
+}
+.nav-star.on {
+  color: #e8a33d;
 }
 </style>
