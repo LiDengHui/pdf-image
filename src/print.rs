@@ -59,7 +59,18 @@ fn parse_marker(raw: &str, token: &str) -> Result<u32> {
 
 /// 只读取页面的 MediaBox / Rotate，不做任何渲染。
 pub fn page_sizes(input: &Path) -> Result<Vec<PageSize>> {
-    let document = LoDocument::load(input)?;
+    let document = match LoDocument::load(input) {
+        Ok(document) => document,
+        Err(error) => return page_sizes_via_pdfium(input, error),
+    };
+    let sizes = page_sizes_from_lopdf(&document)?;
+    if sizes.is_empty() {
+        return Err(AppError::EmptyDocument);
+    }
+    Ok(sizes)
+}
+
+fn page_sizes_from_lopdf(document: &LoDocument) -> Result<Vec<PageSize>> {
     let mut sizes = Vec::new();
     for page_id in document.get_pages().into_values() {
         let page = document.get_object(page_id)?.as_dict()?;
@@ -86,6 +97,30 @@ pub fn page_sizes(input: &Path) -> Result<Vec<PageSize>> {
             width,
             height,
             rotation,
+        });
+    }
+    Ok(sizes)
+}
+
+/// lopdf 无法解析某些由 printpdf/线性化生成的 PDF（典型错误 InvalidTrailer）。
+/// 改用 pdfium 逐页读取尺寸，保证 GUI 拖入这类文件仍能预览与编辑。
+fn page_sizes_via_pdfium(input: &Path, lopdf_error: lopdf::Error) -> Result<Vec<PageSize>> {
+    use pdfium_render::prelude::PdfPageIndex;
+
+    let pdfium = crate::render::bind_pdfium_public()
+        .map_err(|_| AppError::Lopdf(lopdf_error))?;
+    let bytes = std::fs::read(input)?;
+    let document = pdfium
+        .load_pdf_from_byte_vec(bytes, None)
+        .map_err(|error| AppError::PrintPdf(format!("pdfium load failed: {error}")))?;
+    let count = document.pages().len() as usize;
+    let mut sizes = Vec::with_capacity(count);
+    for index in 0..count {
+        let page = document.pages().get(index as PdfPageIndex)?;
+        sizes.push(PageSize {
+            width: page.width().value,
+            height: page.height().value,
+            rotation: 0,
         });
     }
     if sizes.is_empty() {
@@ -175,9 +210,9 @@ pub fn compose_pages(
         return Err(AppError::PrintPdf("no pages left in the document".into()));
     }
 
-    let mut sources = vec![LoDocument::load(primary)?];
+    let mut sources = vec![load_compose_source(primary)?];
     for path in extra {
-        sources.push(LoDocument::load(path)?);
+        sources.push(load_compose_source(path)?);
     }
 
     // 让各文档的对象编号互不重叠，复制时就不需要再维护 ID 映射。
@@ -473,6 +508,18 @@ pub fn list_printers() -> Result<Vec<String>> {
     {
         Ok(Vec::new())
     }
+}
+
+/// lopdf 无法解析某些由 printpdf / 线性化工具生成的 PDF。
+/// 把内部 Parse(InvalidTrailer) 之类的错误翻译成中文，避免用户看到术语。
+fn load_compose_source(path: &Path) -> Result<LoDocument> {
+    LoDocument::load(path).map_err(|error| {
+        eprintln!("[dhlr] lopdf 解析失败 {:?}: {}", path, error);
+        AppError::PrintPdf(format!(
+            "无法解析这个 PDF 的结构（{}）。可先用「PDF 转图片」或系统打印为 PDF 重新生成后再编辑。",
+            error
+        ))
+    })
 }
 
 /// 结果页的来源：已有 PDF 的某一页，或一张要转成 PDF 页的图片。

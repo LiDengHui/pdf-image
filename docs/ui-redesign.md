@@ -207,6 +207,29 @@
 同时 `invoke("dnd_log")` 转发到 Rust `eprintln!`，从应用进程日志也能看；
 Rust 侧另有 `WindowEvent::DragDrop` 探针，用于确认 Tauri 是否真的产生拖放事件。
 
+## 六点十六、拖入 PDF 后"没反应"的真正原因（解析层）
+
+用户拖入 `benchmark-1000-pages-rust.pdf` 后的日志：
+
+```
+[dhlr-dnd] dispatch drop  key=PdfCompose
+compose: load pdf FAILED {"error":"couldn't parse input: invalid file trailer"}
+```
+
+拖放链路完全正常，断在 `pdf_print_page_sizes` → `lopdf::Document::load`。
+该文件是 `printpdf` 生成的 1000 页 PDF，`file` 识别正常、trailer/startxref/EOF 完整，
+但 lopdf 0.40 的 xref/trailer 解析器拒绝它（`Parse(InvalidTrailer)`）。
+
+修复分两层：
+1. **预览可用**：`page_sizes` 在 lopdf 失败时回退到 pdfium 逐页读尺寸，
+   已验证能读出 1000 页（120×200pt），左右面板会正常显示缩略图。
+2. **保存不静默**：`compose_pages` 加载源文档失败时，
+   把内部术语翻译成中文提示，并给出"重新生成 PDF 再编辑"的建议；
+   原始错误写进 Rust 日志供排查。
+
+回归测试：`page_sizes_falls_back_to_pdfium_when_lopdf_rejects_trailer`
+与 `compose_pages_reports_unsupported_source_format_clearly`。
+
 ## 七、后续建议（未实施）
 
 - 把「页面编辑」的左右双栏在窄窗口下改为上下堆叠（容器查询）

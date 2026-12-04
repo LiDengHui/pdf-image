@@ -294,7 +294,7 @@ fn compose_pages_inserts_pages_from_two_documents_and_saves() {
 
 #[test]
 fn cancellable_sink_reports_cancellation_to_callers() {
-    use pdf_to_image::progress::{CancellableProgressSink, ProgressSink, check_cancelled};
+    use pdf_to_image::progress::{CancellableProgressSink, check_cancelled};
 
     let sink = CancellableProgressSink::new();
     assert!(!sink.is_cancelled());
@@ -410,4 +410,42 @@ for p in sys.argv[1:]: open(p,'wb').write(png)
     assert_eq!(sizes.len(), 4);
     assert_eq!(sizes[0].width, 100.0);
     assert_eq!(sizes[3].width, 200.0);
+}
+
+#[test]
+fn page_sizes_falls_back_to_pdfium_when_lopdf_rejects_trailer() {
+    // 用户实际拖入的 1000 页 PDF：trailer 完整但 lopdf 0.40 报 InvalidTrailer。
+    // 若文件不存在（清理过构建产物）则跳过，避免把本地产物当测试依赖。
+    let path = std::path::Path::new(
+        "/Users/yanqi/work/pdf-image/D:/dhlx/pdf-to-image/output/pdf/benchmark-1000-pages-rust.pdf",
+    );
+    if !path.is_file() {
+        return;
+    }
+    assert!(
+        lopdf::Document::load(path).is_err(),
+        "fixture must reproduce lopdf failure"
+    );
+    let sizes = page_sizes(path).expect("page_sizes falls back to pdfium");
+    assert_eq!(sizes.len(), 1000);
+    assert!(sizes[0].width > 0.0 && sizes[0].height > 0.0);
+}
+
+#[test]
+fn compose_pages_reports_unsupported_source_format_clearly() {
+    let path = std::path::Path::new(
+        "/Users/yanqi/work/pdf-image/D:/dhlx/pdf-to-image/output/pdf/benchmark-1000-pages-rust.pdf",
+    );
+    if !path.is_file() {
+        return;
+    }
+    let out = std::env::temp_dir().join("compose-unsupported.pdf");
+    let refs = [PageRef { doc: 0, page: 1 }];
+    let error = compose_pages(path, &[], &refs, &out)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("无法解析") || error.contains("不支持"),
+        "error should be user-readable, got: {error}"
+    );
 }

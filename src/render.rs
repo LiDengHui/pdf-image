@@ -162,6 +162,10 @@ fn is_pdfium_format_error(error: &PdfiumError) -> bool {
     )
 }
 
+pub(crate) fn bind_pdfium_public() -> Result<Pdfium> {
+    bind_pdfium()
+}
+
 fn bind_pdfium() -> Result<Pdfium> {
     let current_exe = std::env::current_exe()?;
     let candidates = pdfium_library_candidates_for(&current_exe);
