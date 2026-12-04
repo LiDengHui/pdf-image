@@ -58,11 +58,39 @@
   --border: var(--gray-200);
   --border-strong: var(--gray-300);
   --success: #28a745;
+  --warning: #b7791f;
+  --info: #0071e3;
   --danger: #d93025;
+  --success-soft: rgba(40, 167, 69, 0.1);
+  --warning-soft: rgba(183, 121, 31, 0.12);
+  --info-soft: rgba(0, 113, 227, 0.1);
+  --danger-soft: rgba(217, 48, 37, 0.1);
 
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08);
+  /* 动效：短、统一曲线；系统减弱动效时整体归零 */
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 280ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* 密度：comfortable 为默认，compact 用于数据表 */
+  --row-height: 40px;
+  --row-height-compact: 32px;
+  --cell-pad-y: 8px;
+  --cell-pad-y-compact: 4px;
+
+  /* 高程：0 贴地 / 1 卡片 / 2 悬浮条 / 3 弹层 / 4 模态 */
+  --elevation-0: none;
+  --elevation-1: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --elevation-2: 0 2px 8px rgba(0, 0, 0, 0.07), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --elevation-3: 0 8px 24px rgba(0, 0, 0, 0.1), 0 2px 6px rgba(0, 0, 0, 0.05);
+  --elevation-4: 0 24px 64px rgba(0, 0, 0, 0.2), 0 8px 20px rgba(0, 0, 0, 0.08);
+
+  /* 兼容旧名，指向新层级 */
+  --shadow-xs: var(--elevation-1);
+  --shadow-sm: var(--elevation-2);
+  --shadow-md: var(--elevation-3);
+
   --border-subtle: rgba(0, 0, 0, 0.05);
   --surface-glass: rgba(255, 255, 255, 0.82);
 }
@@ -85,9 +113,18 @@
   --surface-glass: rgba(36, 36, 40, 0.86);
   --success: #4ade80;
   --danger: #ff6b60;
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
-  --shadow-md: 0 4px 20px rgba(0, 0, 0, 0.55);
+  --elevation-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --elevation-2: 0 2px 10px rgba(0, 0, 0, 0.5);
+  --elevation-3: 0 10px 28px rgba(0, 0, 0, 0.6);
+  --elevation-4: 0 28px 68px rgba(0, 0, 0, 0.7);
+  --shadow-xs: var(--elevation-1);
+  --shadow-sm: var(--elevation-2);
+  --shadow-md: var(--elevation-3);
+  --success-soft: rgba(74, 222, 128, 0.14);
+  --warning-soft: rgba(245, 190, 80, 0.16);
+  --info-soft: rgba(74, 158, 255, 0.16);
+  --danger-soft: rgba(255, 107, 96, 0.16);
+  --warning: #f5be50;
 
   --gray-100: #2e2e33;
   --gray-200: #3a3a40;
@@ -642,4 +679,70 @@ body {
 .app-theme:hover {
   color: var(--text);
   border-color: var(--border-strong);
+}
+
+/* ===== 数据表：统一密度、无外框、表头低对比 ===== */
+.el-table {
+  --el-table-border-color: var(--border);
+  --el-table-header-bg-color: var(--surface-subtle);
+  --el-table-header-text-color: var(--muted);
+  --el-table-row-hover-bg-color: var(--accent-soft);
+  --el-table-bg-color: transparent;
+  --el-table-tr-bg-color: transparent;
+  font-size: var(--font-sm);
+}
+.el-table th.el-table__cell {
+  font-weight: 600;
+  font-size: var(--font-xs);
+  letter-spacing: 0.02em;
+  height: var(--row-height-compact);
+  padding: var(--cell-pad-y-compact) 0;
+}
+.el-table td.el-table__cell {
+  height: var(--row-height);
+  padding: var(--cell-pad-y) 0;
+}
+.el-table--border::after,
+.el-table--group::after,
+.el-table::before {
+  display: none;
+}
+.el-table .cell {
+  line-height: 1.45;
+}
+
+/* 状态语义类：组件里用 class 而不是内联颜色，方便主题切换 */
+.state-success {
+  color: var(--success);
+}
+.state-warning {
+  color: var(--warning);
+}
+.state-danger {
+  color: var(--danger);
+}
+.badge-soft {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: var(--font-xs);
+  background: var(--surface-subtle);
+  color: var(--muted);
+}
+.badge-soft.success {
+  background: var(--success-soft);
+  color: var(--success);
+}
+.badge-soft.warning {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.badge-soft.danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.badge-soft.info {
+  background: var(--info-soft);
+  color: var(--accent);
 }

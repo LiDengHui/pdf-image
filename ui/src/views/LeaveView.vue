@@ -563,7 +563,16 @@ onBeforeUnmount(() => {
         </el-table-column>
         <el-table-column label="剩余" width="150">
           <template #default="{ row }">
-            <span :class="{ 'over-quota': remainingHours(row.key) < 0 }">
+            <span
+              class="badge-soft"
+              :class="
+                remainingHours(row.key) < 0
+                  ? 'danger'
+                  : remainingHours(row.key) === 0
+                    ? 'warning'
+                    : 'success'
+              "
+            >
               {{ describeHours(remainingHours(row.key)) }}
             </span>
           </template>
@@ -831,7 +840,7 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
 }
 .over-quota {
-  color: var(--el-color-danger);
+  color: var(--danger);
   font-weight: 600;
 }
 </style>

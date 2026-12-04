@@ -705,6 +705,7 @@ onBeforeUnmount(() => {
   overflow: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
+  /* 纸张保持真实白色，深色主题下也不反色 */
   background: #fff;
   display: flex;
   align-items: flex-start;

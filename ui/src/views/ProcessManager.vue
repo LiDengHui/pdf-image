@@ -180,7 +180,10 @@ async function killSelected() {
         <el-table-column prop="name" label="程序名称" show-overflow-tooltip />
         <el-table-column label="占用端口" width="130">
           <template #default="{ row }">
-            {{ row.ports.length ? row.ports.join(", ") : "—" }}
+            <span v-if="row.ports.length" class="badge-soft info">
+              {{ row.ports.join(", ") }}
+            </span>
+            <span v-else class="muted-text">—</span>
           </template>
         </el-table-column>
         <template #empty>未查询到匹配的进程</template>

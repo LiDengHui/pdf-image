@@ -552,6 +552,7 @@ onBeforeUnmount(() => {
 }
 .order-canvas {
   position: relative;
+  /* 纸张保持真实白色，深色主题下也不反色 */
   background: #fff;
   border: 1px solid var(--border);
   overflow: hidden;
@@ -610,6 +611,7 @@ onBeforeUnmount(() => {
   overflow: auto;
   display: flex;
   justify-content: center;
+  /* 纸张保持真实白色，深色主题下也不反色 */
   background: #fff;
 }
 .preview-canvas img {
