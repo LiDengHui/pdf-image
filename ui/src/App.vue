@@ -24,7 +24,7 @@ import {
   appearance,
   cycleAppearance,
 } from "./utils/appearance";
-import { chrome } from "./utils/platform";
+import { chrome, isMac } from "./utils/platform";
 import { describeCommand } from "./utils/describe";
 import { recordRecent } from "./utils/favorites";
 
@@ -37,6 +37,16 @@ export interface ProgressPayload {
 const route = useRoute();
 
 const running = computed(() => isBusy.value);
+/** 覆盖式标题栏用 Tauri 的 startDragging 接管拖动（Electron 的 -webkit-app-region 在 Tauri 无效）。 */
+async function onTitlebarMouseDown(event: MouseEvent) {
+  if (!isMac) return;
+  if (event.button !== 0) return;
+  const target = event.target as HTMLElement;
+  if (target.closest("button")) return;
+  if (!("__TAURI_INTERNALS__" in window)) return;
+  await invoke("start_drag").catch(() => undefined);
+}
+
 const currentLabel = computed(
   () => (route.meta.label as string | undefined) ?? "工作区",
 );
@@ -108,7 +118,11 @@ onMounted(() => {
 <template>
   <el-config-provider :locale="zhCn" size="small" :z-index="3000">
     <div class="app">
-      <header class="app-titlebar" :class="`titlebar-${chrome}`">
+      <header
+        class="app-titlebar"
+        :class="`titlebar-${chrome}`"
+        @mousedown="onTitlebarMouseDown"
+      >
         <span class="app-name">dhlr</span>
         <span class="app-divider">/</span>
         <span class="app-current">{{ currentLabel }}</span>

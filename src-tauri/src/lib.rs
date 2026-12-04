@@ -417,6 +417,14 @@ async fn pdf_compose(payload: PdfComposePayload) -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn start_drag(app: AppHandle) -> Result<(), String> {
+    app.get_webview_window("main")
+        .ok_or_else(|| "main window not found".to_string())?
+        .start_dragging()
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 async fn cancel_task() -> Result<(), String> {
     let flag = CANCEL_FLAG.get_or_init(|| {
         std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false))
@@ -1043,6 +1051,7 @@ pub fn run() {
             word2pdf,
             cancel_task,
             reset_cancel,
+            start_drag,
             pdf_compose,
             pdf_print_page_sizes,
             pdf_print_render_page,

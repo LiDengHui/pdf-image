@@ -280,7 +280,6 @@ body {
   gap: 10px;
   height: 38px;
   padding: 0 14px;
-  -webkit-app-region: drag;
   user-select: none;
   flex-shrink: 0;
   border-bottom: 1px solid var(--border);
@@ -293,7 +292,7 @@ body {
   padding-left: 78px;
 }
 .app-titlebar button {
-  -webkit-app-region: no-drag;
+  cursor: default;
 }
 
 .app-titlebar .app-name {
