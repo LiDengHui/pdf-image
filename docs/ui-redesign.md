@@ -246,6 +246,7 @@ compose: load pdf FAILED {"error":"couldn't parse input: invalid file trailer"}
 实测（独立挂载 1000 页）：
 - 初始 **6 行**，spacer `172000px`
 - 滚到底 **9 行**，页码 986–994
+- 混合 A4 竖 / A4 横 / Letter / 自定义尺寸时，行高分别为 212 / 120 / 196 / 245px，spacer `193250px`，滚到底 10 行
 - DOM 节点数与页数无关
 
 ## 七、后续建议（未实施）

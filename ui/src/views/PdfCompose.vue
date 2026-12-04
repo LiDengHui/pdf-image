@@ -544,7 +544,6 @@ onBeforeUnmount(() => {
           :doc="index"
           :sizes="docs[index].sizes"
           :thumb-src="panelThumbSrc"
-          :aspect="panelAspect"
           @add="addPage"
           @preview="
             (doc, page) => previewItem({ id: -1, kind: 'pdf', doc, page })
