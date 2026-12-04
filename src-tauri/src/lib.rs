@@ -1058,6 +1058,14 @@ pub fn run() {
             eprintln!("[dhlr] page loaded: {:?}", payload.event());
         })
         .setup(|app| {
+            // 诊断：Rust 侧也监听窗口拖放，确认 Tauri 是否真的产生事件
+            if let Some(window) = app.get_webview_window("main") {
+                window.on_window_event(|event| {
+                    if let tauri::WindowEvent::DragDrop(drop_event) = event {
+                        eprintln!("[dhlr-rust-drop] {:?}", drop_event);
+                    }
+                });
+            }
             let cfg = schedule::load_from_disk(app.handle());
             app.manage(Mutex::new(schedule::ScheduleState::with_config(cfg)));
             schedule::spawn(app.handle().clone());

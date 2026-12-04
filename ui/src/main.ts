@@ -4,6 +4,17 @@ import router from "./router";
 import { DialogPlugin } from "./utils/dialog/plugin";
 import "./style.css";
 
+// 早期探针：确认 Tauri 注入时机（诊断用）
+console.info("[dhlr-boot] script start", {
+  hasTauri: "__TAURI_INTERNALS__" in window,
+  href: location.href,
+});
+window.addEventListener("DOMContentLoaded", () => {
+  console.info("[dhlr-boot] DOMContentLoaded", {
+    hasTauri: "__TAURI_INTERNALS__" in window,
+  });
+});
+
 function showFatal(message: string) {
   const el = document.querySelector("#app");
   if (!el) return;
