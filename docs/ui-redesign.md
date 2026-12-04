@@ -267,6 +267,27 @@ compose: load pdf FAILED {"error":"couldn't parse input: invalid file trailer"}
 插入 `[A,B,C]` 中选 B 插入 X → `[A,X,B,C]`；替换 → `[A,X,C]`；
 一次替换多页 → `[A,X,Y,C]`；未选中时替换给出明确提示。
 
+## 六点十九、缩略图比例修正
+
+用户反馈"图片展示的不是 PDF 原等比例大小"。量测发现：
+`PageThumb` 用 CSS `aspect-ratio`，它要求 **width / height**，
+但三处调用都传了 `height / width`。竖版凑巧看着正常，横版被画成竖版。
+
+统一修正：
+- `aspect` 统一为 `width / height`（CSS 原生语义），默认值 210/297（A4 竖）；
+- 行高计算改用 `contentWidth / aspect` 得到真实高度；
+- 涉及 `PageThumb` / `VirtualPageList` / `VirtualResultList` / `PdfCompose` / `PdfPrint`。
+
+实测渲染盒：
+| 纸张 | CSS ratio | 画布 | 行高 |
+|---|---|---|---|
+| A4 竖 | 0.707 | 118×167 | 212px |
+| A4 横 | 1.415 | 118×83 | 120px |
+| Letter | 0.773 | 118×153 | 196px |
+| 120×200 | 0.600 | 118×197 | 245px |
+
+横版明显变矮，与 PDF 原件比例一致。
+
 ## 七、后续建议（未实施）
 
 - 把「页面编辑」的左右双栏在窄窗口下改为上下堆叠（容器查询）

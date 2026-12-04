@@ -45,10 +45,13 @@ function onScroll() {
 const rowHeights = computed(() =>
   props.sizes.map((size) => {
     const width = size.width || 1;
-    const ratio = size.height / width;
+    const heightOverWidth = size.height / width;
     return Math.min(
       MAX_ROW,
-      Math.max(MIN_ROW, Math.round(contentWidth.value * ratio + ROW_PADDING)),
+      Math.max(
+        MIN_ROW,
+        Math.round(contentWidth.value * heightOverWidth + ROW_PADDING),
+      ),
     );
   }),
 );
@@ -108,8 +111,8 @@ const visibleRows = computed(() => {
 
 function aspect(page: number) {
   const size = props.sizes[page - 1];
-  if (!size || !size.width) return 1.414;
-  return size.height / size.width;
+  if (!size || !size.height) return 0.707;
+  return size.width / size.height;
 }
 
 watch(

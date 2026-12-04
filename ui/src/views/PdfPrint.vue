@@ -80,8 +80,8 @@ const selectedCount = computed(() => selected.value.size);
 
 const aspectOf = (page: number) => {
   const size = sizes.value[page - 1];
-  if (!size || !size.width) return 0.707;
-  return size.height / size.width;
+  if (!size || !size.height) return 210 / 297;
+  return size.width / size.height;
 };
 
 const cellWidth = computed(() =>

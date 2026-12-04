@@ -47,10 +47,11 @@ function onScroll() {
 
 const rowHeights = computed(() =>
   props.items.map((item) => {
-    const ratio = props.aspect(item) || 1.414;
+    const widthOverHeight = props.aspect(item) || 210 / 297;
+    const height = contentWidth.value / widthOverHeight;
     return Math.min(
       MAX_ROW,
-      Math.max(MIN_ROW, Math.round(contentWidth.value * ratio + ROW_PADDING)),
+      Math.max(MIN_ROW, Math.round(height + ROW_PADDING)),
     );
   }),
 );

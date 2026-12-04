@@ -104,13 +104,13 @@ function panelThumbSrc(doc: number, page: number) {
 }
 
 function aspectOf(item: OrderItem) {
-  if (item.kind === "image") return 1.414;
+  if (item.kind === "image") return 210 / 297;
   return panelAspect(item.doc, item.page);
 }
 
 function panelAspect(doc: number, page: number) {
   const size = docs.value[doc]?.sizes[page - 1];
-  return size?.width ? size.height / size.width : 1.414;
+  return size?.height ? size.width / size.height : 210 / 297;
 }
 
 function labelOf(item: OrderItem) {

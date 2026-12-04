@@ -16,6 +16,7 @@ const emit = defineEmits<{
 
 const hovered = ref(false);
 
+/** CSS aspect-ratio 语义：width / height。 */
 const style = computed(() => ({
   aspectRatio: `${props.aspect || 0.707}`,
 }));
