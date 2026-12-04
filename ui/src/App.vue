@@ -25,6 +25,8 @@ import {
   cycleAppearance,
 } from "./utils/appearance";
 import { chrome } from "./utils/platform";
+import { describeCommand } from "./utils/describe";
+import { recordRecent } from "./utils/favorites";
 
 export interface ProgressPayload {
   stage: string;
@@ -52,12 +54,13 @@ function outputOf(payload: any, result: unknown): string | null {
 function runCommand(command: string, payload: unknown) {
   return submitTask({
     kind: command,
-    title: command,
+    title: describeCommand(command, payload),
     run: async () => {
       const task = activeTask.value;
       const result = await invoke(command, { payload });
       const output = outputOf(payload, result);
       if (task && output) task.output = output;
+      recordRecent(route.path);
       return result;
     },
   });

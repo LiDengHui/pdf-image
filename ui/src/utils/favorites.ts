@@ -1,6 +1,8 @@
 import { computed, ref, watch } from "vue";
 
 const STORAGE_KEY = "dhlr:favorites";
+const RECENT_KEY = "dhlr:recent-pages";
+const MAX_RECENT = 5;
 const MAX_FAVORITES = 6;
 
 function read(): string[] {
@@ -45,6 +47,36 @@ export function toggleFavorite(path: string) {
   const next = [...favorites.value, path];
   favorites.value = next.slice(-MAX_FAVORITES);
   return true;
+}
+
+function readRecent(): string[] {
+  try {
+    const raw = localStorage.getItem(RECENT_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((v): v is string => typeof v === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/** 最近用过的功能页面；首页用它做「继续上次」。 */
+export const recentPages = ref<string[]>(readRecent());
+
+export function recordRecent(path: string) {
+  if (!path || path === "/") return;
+  const next = [
+    path,
+    ...recentPages.value.filter((item) => item !== path),
+  ].slice(0, MAX_RECENT);
+  recentPages.value = next;
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+  } catch {
+    // 持久化失败不影响本次会话
+  }
 }
 
 export function moveFavorite(from: number, to: number) {

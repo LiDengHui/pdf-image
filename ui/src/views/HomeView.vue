@@ -12,12 +12,18 @@ import {
   EditPen,
   Picture,
 } from "@element-plus/icons-vue";
-import { favorites } from "../utils/favorites";
+import { favorites, recentPages } from "../utils/favorites";
 import { findNavItem } from "../utils/nav";
 import type { NavItem } from "../utils/nav";
 
 const router = useRouter();
 const dragging = ref(false);
+
+const recentItems = computed(() =>
+  recentPages.value
+    .map((path) => findNavItem(path))
+    .filter((item): item is NavItem => !!item),
+);
 
 const favoriteItems = computed(() =>
   favorites.value
@@ -203,6 +209,27 @@ function go(path: string) {
           <div class="home-card-body">
             <div class="home-card-label">{{ item.label }}</div>
             <div class="home-card-desc">{{ item.desc }}</div>
+          </div>
+          <span class="home-card-arrow">→</span>
+        </button>
+      </div>
+    </section>
+
+    <section v-if="recentItems.length" class="home-block">
+      <div class="home-block-title">最近使用</div>
+      <div class="home-cards">
+        <button
+          v-for="item in recentItems"
+          :key="item.path"
+          type="button"
+          class="home-card"
+          @click="go(item.path)"
+        >
+          <el-icon class="home-card-icon"
+            ><component :is="item.icon"
+          /></el-icon>
+          <div class="home-card-body">
+            <div class="home-card-label">{{ item.label }}</div>
           </div>
           <span class="home-card-arrow">→</span>
         </button>
