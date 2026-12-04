@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, ref } from "vue";
 import { useRouter } from "vue-router";
 import { invoke } from "@tauri-apps/api/core";
 import { ElMessage } from "element-plus";
@@ -15,6 +15,7 @@ import {
 import { favorites, recentPages } from "../utils/favorites";
 import { handoff, kindOf } from "../utils/handoff";
 import { findNavItem } from "../utils/nav";
+import { pathsFromDataTransfer, registerFileDrop } from "../utils/fileDrop";
 import type { NavItem } from "../utils/nav";
 
 const router = useRouter();
@@ -141,18 +142,28 @@ function onDragLeave() {
   dragging.value = false;
 }
 
-function onDrop(event: DragEvent) {
-  event.preventDefault();
-  dragging.value = false;
-  const files = Array.from(event.dataTransfer?.files || [])
-    .map((file) => (file as any).path as string)
-    .filter(Boolean);
+function acceptFiles(files: string[]) {
   if (!files.length) return;
   detectPaths.value = files;
   const first = suggestions.value[0];
   if (first)
     ElMessage.success(`检测到 ${files.length} 个文件，推荐：${first.label}`);
 }
+
+function onDrop(event: DragEvent) {
+  event.preventDefault();
+  dragging.value = false;
+  acceptFiles(pathsFromDataTransfer(event));
+}
+
+// Tauri 的窗口级拖放（真实路径），组件卸载时注销
+const disposeDrop = registerFileDrop(
+  (paths) => acceptFiles(paths),
+  (active) => {
+    dragging.value = active;
+  },
+);
+onBeforeUnmount(disposeDrop);
 
 function go(path: string) {
   const files = detectPaths.value;

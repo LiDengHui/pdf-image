@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref } from "vue";
 import { UploadFilled } from "@element-plus/icons-vue";
+import { onBeforeUnmount, ref } from "vue";
+import { pathsFromDataTransfer, registerFileDrop } from "../utils/fileDrop";
 
 withDefaults(
   defineProps<{
@@ -9,8 +10,10 @@ withDefaults(
     chips: string[];
     /** 已导入内容时收成一条细条，避免占掉首屏空间 */
     compact?: boolean;
+    /** Tauri 拖放回调；不传时只用 DOM 兜底 */
+    onFiles?: (paths: string[]) => void;
   }>(),
-  { compact: false },
+  { compact: false, onFiles: undefined },
 );
 
 const emit = defineEmits<{
@@ -19,20 +22,34 @@ const emit = defineEmits<{
 
 const dragover = ref(false);
 
-function onDragOver(e: DragEvent) {
-  e.preventDefault();
+function handlePaths(paths: string[]) {
+  if (!paths.length) return;
+  emit("drop", paths);
+}
+
+// 全局 Tauri 拖放：拿到真实路径后交给本组件所在页面
+const dispose = registerFileDrop(
+  (paths) => handlePaths(paths),
+  (active) => {
+    dragover.value = active;
+  },
+);
+
+onBeforeUnmount(dispose);
+
+// DOM 兜底：浏览器预览或宿主直接提供 file.path 的环境
+function onDragOver(event: DragEvent) {
+  event.preventDefault();
   dragover.value = true;
 }
 function onDragLeave() {
   dragover.value = false;
 }
-function onDrop(e: DragEvent) {
-  e.preventDefault();
+function onDrop(event: DragEvent) {
+  event.preventDefault();
   dragover.value = false;
-  const files = Array.from(e.dataTransfer?.files || [])
-    .map((f) => (f as any).path as string)
-    .filter(Boolean);
-  if (files.length) emit("drop", files);
+  const paths = pathsFromDataTransfer(event);
+  if (paths.length) handlePaths(paths);
 }
 </script>
 
