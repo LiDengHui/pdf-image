@@ -432,6 +432,11 @@ async fn pdf_compose(payload: PdfComposePayload) -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn dnd_log(message: String, data: Option<serde_json::Value>) {
+    eprintln!("[dhlr-dnd] {} {:?}", message, data);
+}
+
+#[tauri::command]
 async fn start_drag(app: AppHandle) -> Result<(), String> {
     app.get_webview_window("main")
         .ok_or_else(|| "main window not found".to_string())?
@@ -1049,6 +1054,9 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .on_page_load(|_window, payload| {
+            eprintln!("[dhlr] page loaded: {:?}", payload.event());
+        })
         .setup(|app| {
             let cfg = schedule::load_from_disk(app.handle());
             app.manage(Mutex::new(schedule::ScheduleState::with_config(cfg)));
@@ -1067,6 +1075,7 @@ pub fn run() {
             cancel_task,
             reset_cancel,
             start_drag,
+            dnd_log,
             pdf_compose,
             pdf_print_page_sizes,
             pdf_print_render_page,

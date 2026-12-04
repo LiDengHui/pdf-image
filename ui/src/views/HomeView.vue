@@ -162,6 +162,8 @@ const disposeDrop = registerFileDrop(
   (active) => {
     dragging.value = active;
   },
+  undefined,
+  "HomeView",
 );
 onBeforeUnmount(disposeDrop);
 

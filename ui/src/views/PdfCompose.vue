@@ -8,7 +8,7 @@ import {
   watch,
 } from "vue";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
-import { registerFileDrop } from "../utils/fileDrop";
+import { registerFileDrop, setFileDropLogger } from "../utils/fileDrop";
 import { ElMessage } from "element-plus";
 import {
   Delete,
@@ -66,6 +66,14 @@ const previewLoading = ref(false);
 const previewZoom = ref(1);
 const previewBox = ref<HTMLDivElement | null>(null);
 const previewVisible = ref(false);
+const dndLogs = ref<string[]>([]);
+
+function pushDndLog(message: string, data?: unknown) {
+  const detail = data === undefined ? "" : ` ${JSON.stringify(data)}`;
+  dndLogs.value.push(`${message}${detail}`);
+  if (dndLogs.value.length > 80) dndLogs.value.shift();
+}
+setFileDropLogger(pushDndLog);
 
 const inTauri = "__TAURI_INTERNALS__" in window;
 
@@ -364,6 +372,12 @@ function onThumbDragEnd() {
 
 function handleGlobalDrop(paths: string[]) {
   const targetPanel = panelHover.value;
+  pushDndLog("compose: drop received", {
+    paths,
+    targetPanel,
+    dropIndex: dropIndex.value,
+    hasThumb: !!draggingThumb.value,
+  });
   const at = dropIndex.value;
   const thumb = draggingThumb.value;
   panelHover.value = null;
@@ -372,6 +386,7 @@ function handleGlobalDrop(paths: string[]) {
 
   // 面板间拖动缩略图：把该页加入结果
   if (thumb) {
+    pushDndLog("compose: thumb drag -> add page", thumb);
     order.value = [
       ...order.value,
       { id: nextId++, kind: "pdf", doc: thumb.doc, page: thumb.page },
@@ -388,6 +403,7 @@ function handleGlobalDrop(paths: string[]) {
   // PDF：落到哪个面板就载入哪个面板；否则自动填空位
   for (const pdf of pdfs) {
     const slot = targetPanel ?? (docs.value[0] ? 1 : 0);
+    pushDndLog("compose: load pdf", { slot, pdf });
     void loadDoc(slot, pdf);
   }
   // 图片：作为新页插入到结果区落点
@@ -404,6 +420,7 @@ function handleGlobalDrop(paths: string[]) {
     const next = order.value.slice();
     next.splice(position, 0, ...items);
     order.value = next;
+    pushDndLog("compose: insert images", { count: items.length, position });
     ElMessage.success(`已插入 ${items.length} 张图片`);
   }
   if (paths.length && !pdfs.length && !images.length) {
@@ -425,6 +442,7 @@ const disposeDrop = registerFileDrop(
     if (panel === null) computeDropIndex(x, y);
     else dropIndex.value = null;
   },
+  "PdfCompose",
 );
 
 watch(
@@ -446,6 +464,7 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  setFileDropLogger(null);
   disposeDrop();
   thumbs.value.clear();
 });
@@ -599,6 +618,18 @@ onBeforeUnmount(() => {
         </template>
       </div>
       <div v-if="output" class="result-line muted-text">输出：{{ output }}</div>
+      <div class="dnd-log">
+        <div class="dnd-log-head">
+          <span>拖放日志</span>
+          <el-button text size="small" @click="dndLogs = []">清空</el-button>
+        </div>
+        <div v-if="dndLogs.length === 0" class="muted-text">
+          尚未收到拖放事件。拖入后这里会显示每一步。
+        </div>
+        <div v-for="(line, i) in dndLogs" :key="i" class="dnd-log-line">
+          {{ line }}
+        </div>
+      </div>
     </el-card>
 
     <el-dialog v-model="previewVisible" width="70%" top="4vh">
@@ -854,5 +885,30 @@ onBeforeUnmount(() => {
 .preview-canvas img {
   height: auto;
   max-width: none;
+}
+</style>
+
+<style scoped>
+.dnd-log {
+  margin-top: 12px;
+  padding: 8px 10px;
+  border-top: 1px dashed var(--border);
+  max-height: 160px;
+  overflow-y: auto;
+  font-size: var(--font-xs);
+  line-height: 1.6;
+  color: var(--muted);
+}
+.dnd-log-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+.dnd-log-line {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  word-break: break-all;
 }
 </style>

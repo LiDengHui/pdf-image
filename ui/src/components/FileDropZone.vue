@@ -35,6 +35,8 @@ if (!props.external) {
     (active) => {
       dragover.value = active;
     },
+    undefined,
+    `FileDropZone:${props.title}`,
   );
 }
 
