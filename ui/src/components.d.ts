@@ -48,6 +48,7 @@ declare module 'vue' {
     RouterView: typeof import('vue-router')['RouterView']
     SortableFileList: typeof import('./components/SortableFileList.vue')['default']
     VirtualPageList: typeof import('./components/VirtualPageList.vue')['default']
+    VirtualResultList: typeof import('./components/VirtualResultList.vue')['default']
   }
   export interface GlobalDirectives {
     vLoading: typeof import('element-plus/es')['ElLoadingDirective']

@@ -22,6 +22,8 @@ import {
   ZoomOut,
 } from "@element-plus/icons-vue";
 import VirtualPageList from "../components/VirtualPageList.vue";
+import VirtualResultList from "../components/VirtualResultList.vue";
+import type { ResultItem } from "../components/VirtualResultList.vue";
 import { useSessionState } from "../utils/sessionState";
 
 interface PageSizeDto {
@@ -42,9 +44,7 @@ interface DocState {
   sizes: PageSizeDto[];
 }
 
-type OrderItem =
-  | { id: number; kind: "pdf"; doc: number; page: number }
-  | { id: number; kind: "image"; path: string };
+type OrderItem = ResultItem;
 
 const THUMB_WIDTH = 400;
 const PREVIEW_MAX_WIDTH = 2400;
@@ -58,11 +58,10 @@ const order = ref<OrderItem[]>([]);
 const busy = ref(false);
 let nextId = 1;
 
-const selectedOrderIds = ref<Set<number>>(new Set());
+const selectedId = ref<number | null>(null);
 const dropIndex = ref<number | null>(null);
 const panelHover = ref<number | null>(null);
 const draggingThumb = ref<{ doc: number; page: number } | null>(null);
-const gridRef = ref<HTMLElement | null>(null);
 
 const previewSrc = ref("");
 const previewLabel = ref("");
@@ -191,10 +190,6 @@ function onVisiblePages(doc: number, pages: number[]) {
   for (const page of pages) void ensureThumb(doc, page);
 }
 
-function addPage(doc: number, page: number) {
-  order.value = [...order.value, { id: nextId++, kind: "pdf", doc, page }];
-}
-
 function addAllFromDoc(doc: number) {
   const state = docs.value[doc];
   if (!state) return;
@@ -211,24 +206,58 @@ function addAllFromDoc(doc: number) {
 
 function removeItem(id: number) {
   order.value = order.value.filter((item) => item.id !== id);
-  const next = new Set(selectedOrderIds.value);
-  next.delete(id);
-  selectedOrderIds.value = next;
+  if (selectedId.value === id) selectedId.value = null;
 }
 
-function removeSelected() {
-  const doomed = selectedOrderIds.value;
-  order.value = order.value.filter((item) => !doomed.has(item.id));
-  selectedOrderIds.value = new Set();
+/** 单击选中一个目标页；面板/拖入的页将作用于它。 */
+function selectItem(id: number, _event: MouseEvent) {
+  selectedId.value = selectedId.value === id ? null : id;
 }
 
-function toggleItem(id: number, event: MouseEvent) {
-  const next = new Set(
-    event.shiftKey ? selectedOrderIds.value : new Set<number>(),
-  );
-  if (selectedOrderIds.value.has(id) && !event.shiftKey) next.delete(id);
-  else next.add(id);
-  selectedOrderIds.value = next;
+const selectedIndex = computed(() =>
+  selectedId.value === null
+    ? -1
+    : order.value.findIndex((item) => item.id === selectedId.value),
+);
+
+/** 把一批来源页插入到选中页之前；未选中时追加到末尾。 */
+function insertSources(sources: ResultItem[]) {
+  if (!sources.length) return;
+  const at =
+    selectedIndex.value >= 0 ? selectedIndex.value : order.value.length;
+  const next = order.value.slice();
+  next.splice(at, 0, ...sources);
+  order.value = next;
+  selectedId.value = null;
+  ElMessage.success(`已插入 ${sources.length} 页`);
+}
+
+/** 用一批来源页替换选中页；未选中时提示先选目标。 */
+function replaceSelected(sources: ResultItem[]) {
+  const at = selectedIndex.value;
+  if (at < 0) {
+    ElMessage.warning("请先在结果区点选要替换的页");
+    return;
+  }
+  const next = order.value.slice();
+  next.splice(at, 1, ...sources);
+  order.value = next;
+  selectedId.value = null;
+  ElMessage.success(`已替换第 ${at + 1} 页`);
+}
+
+/** 左右面板点页时：有选中目标则替换，否则追加。 */
+function pushFromPanel(
+  doc: number,
+  page: number,
+  mode: "auto" | "insert" | "replace" = "auto",
+) {
+  const item: ResultItem = { id: nextId++, kind: "pdf", doc, page };
+  if (mode === "replace" || (mode === "auto" && selectedIndex.value >= 0)) {
+    replaceSelected([item]);
+  } else {
+    insertSources([item]);
+  }
 }
 
 function moveItem(id: number, delta: number) {
@@ -350,26 +379,52 @@ function panelFromPosition(physicalX: number, physicalY: number) {
 }
 
 function computeDropIndex(physicalX: number, physicalY: number) {
-  const grid = gridRef.value;
-  if (!grid) return;
+  const viewport = document.querySelector<HTMLElement>(".result-viewport");
+  if (!viewport) return;
   const scale = window.devicePixelRatio || 1;
-  const x = physicalX / scale;
   const y = physicalY / scale;
-  const rect = grid.getBoundingClientRect();
+  const rect = viewport.getBoundingClientRect();
   if (y < rect.top || y > rect.bottom) return;
-  const cells = [...grid.querySelectorAll<HTMLElement>(".order-cell")];
-  if (!cells.length) {
+  const rows = [...viewport.querySelectorAll<HTMLElement>(".result-row")];
+  if (!rows.length) {
     dropIndex.value = 0;
     return;
   }
-  for (let i = 0; i < cells.length; i += 1) {
-    const box = cells[i].getBoundingClientRect();
+  for (const row of rows) {
+    const box = row.getBoundingClientRect();
     if (y < box.bottom) {
-      dropIndex.value = x < box.left + box.width / 2 ? i : i + 1;
+      const index =
+        Number(row.querySelector(".result-index")?.textContent || 0) - 1;
+      dropIndex.value = y < box.top + box.height / 2 ? index : index + 1;
       return;
     }
   }
-  dropIndex.value = cells.length;
+  dropIndex.value = rows.length;
+}
+
+/** 结果区可见项变化时，确保缩略图已加载。 */
+function onResultVisible(ids: number[]) {
+  for (const id of ids) {
+    const item = order.value.find((entry) => entry.id === id);
+    if (item?.kind === "pdf") void ensureThumb(item.doc, item.page);
+  }
+}
+
+/** 顶部按钮：打开左右面板的选择模式，下一次点页执行插入/替换。 */
+let pendingAction: "insert" | "replace" | null = null;
+function openSourcePicker(mode: "insert" | "replace") {
+  pendingAction = mode;
+  ElMessage.info(
+    mode === "replace"
+      ? "请在左/右面板点选一页，替换当前选中页"
+      : "请在左/右面板点选一页，插入到当前选中页之前",
+  );
+}
+
+function takePendingAction(): "insert" | "replace" | "auto" {
+  const mode = pendingAction ?? "auto";
+  pendingAction = null;
+  return mode;
 }
 
 function onPanelDragOver(index: number, event: DragEvent) {
@@ -420,12 +475,21 @@ function handleGlobalDrop(
   // 面板间拖动缩略图：把该页加入结果
   if (thumb) {
     pushDndLog("compose: thumb drag -> add page", thumb);
-    order.value = [
-      ...order.value,
-      { id: nextId++, kind: "pdf", doc: thumb.doc, page: thumb.page },
-    ];
+    const item: ResultItem = {
+      id: nextId++,
+      kind: "pdf",
+      doc: thumb.doc,
+      page: thumb.page,
+    };
+    const position =
+      at === null || at < 0 || at > order.value.length
+        ? order.value.length
+        : at;
+    const next = order.value.slice();
+    next.splice(position, 0, item);
+    order.value = next;
     ElMessage.success(
-      `已把${thumb.doc === 0 ? "左" : "右"}文档第 ${thumb.page} 页加入结果`,
+      `已把${thumb.doc === 0 ? "左" : "右"}文档第 ${thumb.page} 页插入结果`,
     );
     return;
   }
@@ -446,14 +510,14 @@ function handleGlobalDrop(
       kind: "image" as const,
       path,
     }));
-    const position =
+    const insertAt =
       at === null || at < 0 || at > order.value.length
         ? order.value.length
         : at;
     const next = order.value.slice();
-    next.splice(position, 0, ...items);
+    next.splice(insertAt, 0, ...items);
     order.value = next;
-    pushDndLog("compose: insert images", { count: items.length, position });
+    pushDndLog("compose: insert images", { count: items.length, insertAt });
     ElMessage.success(`已插入 ${items.length} 张图片`);
   }
   if (paths.length && !pdfs.length && !images.length) {
@@ -544,7 +608,7 @@ onBeforeUnmount(() => {
           :doc="index"
           :sizes="docs[index].sizes"
           :thumb-src="panelThumbSrc"
-          @add="addPage"
+          @add="(doc, page) => pushFromPanel(doc, page, takePendingAction())"
           @preview="
             (doc, page) => previewItem({ id: -1, kind: 'pdf', doc, page })
           "
@@ -562,11 +626,17 @@ onBeforeUnmount(() => {
           <div class="order-actions">
             <el-button
               size="small"
-              :disabled="selectedOrderIds.size === 0"
-              @click="removeSelected"
+              :disabled="selectedIndex < 0"
+              @click="openSourcePicker('insert')"
             >
-              <el-icon><Delete /></el-icon>
-              删除选中
+              插入到选中页之前
+            </el-button>
+            <el-button
+              size="small"
+              :disabled="selectedIndex < 0"
+              @click="openSourcePicker('replace')"
+            >
+              替换选中页
             </el-button>
             <el-button size="small" :disabled="!hasDocs" @click="pickOutput">
               选择输出
@@ -584,66 +654,27 @@ onBeforeUnmount(() => {
         </div>
       </template>
 
-      <div
-        ref="gridRef"
-        class="order-grid"
-        :class="{ 'empty-grid': totalPages === 0 }"
-      >
-        <div v-if="totalPages === 0" class="empty muted-text">
-          点击左右面板的页面加入结果；也可把 PNG/JPG 图片拖到这里变成新页。
-        </div>
-        <template v-else>
-          <div
-            v-for="(item, index) in order"
-            :key="item.id"
-            class="order-cell"
-            :class="{
-              selected: selectedOrderIds.has(item.id),
-              'drop-before': dropIndex === index,
-              'drop-after':
-                dropIndex === index + 1 && index === order.length - 1,
-            }"
-            @click="toggleItem(item.id, $event)"
-          >
-            <div class="order-canvas" :style="{ aspectRatio: aspectOf(item) }">
-              <img :src="thumbSrc(item)" alt="" draggable="false" />
-              <div class="order-badge">{{ index + 1 }}</div>
-              <div class="order-tools">
-                <el-button
-                  text
-                  size="small"
-                  :disabled="index === 0"
-                  @click.stop="moveItem(item.id, -1)"
-                >
-                  <el-icon><RefreshLeft /></el-icon>
-                </el-button>
-                <el-button text size="small" @click.stop="previewItem(item)">
-                  <el-icon><ZoomIn /></el-icon>
-                </el-button>
-                <el-button
-                  text
-                  size="small"
-                  :disabled="index === order.length - 1"
-                  @click.stop="moveItem(item.id, 1)"
-                >
-                  <el-icon><RefreshRight /></el-icon>
-                </el-button>
-                <el-button text size="small" @click.stop="removeItem(item.id)">
-                  <el-icon><Delete /></el-icon>
-                </el-button>
-              </div>
-            </div>
-            <div class="order-label">
-              <el-tag size="small" effect="plain">
-                {{
-                  item.kind === "image" ? "图片" : item.doc === 0 ? "左" : "右"
-                }}
-              </el-tag>
-              <span>{{ labelOf(item) }}</span>
-            </div>
-          </div>
-        </template>
+      <div class="result-hint muted-text">
+        {{
+          selectedIndex >= 0
+            ? `已选中第 ${selectedIndex + 1} 页：左右面板点页即替换它；拖入文件则按此页为落点插入。`
+            : "点选结果中的一页作为目标；左右面板点页默认追加到末尾。"
+        }}
       </div>
+
+      <VirtualResultList
+        :items="order"
+        :thumb-src="thumbSrc"
+        :aspect="aspectOf"
+        :label="labelOf"
+        :selected-id="selectedId"
+        :drop-index="dropIndex"
+        @select="selectItem"
+        @preview="previewItem"
+        @remove="removeItem"
+        @move="moveItem"
+        @visible="onResultVisible"
+      />
       <div v-if="output" class="result-line muted-text">输出：{{ output }}</div>
       <div class="dnd-log">
         <div class="dnd-log-head">
@@ -763,110 +794,6 @@ onBeforeUnmount(() => {
   display: flex;
   gap: 6px;
 }
-.order-grid {
-  container-type: inline-size;
-  container-name: ordergrid;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-  gap: 10px;
-  max-height: 520px;
-  overflow-y: auto;
-  padding: 6px;
-}
-.order-grid.empty-grid {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 120px;
-  border: 1.5px dashed var(--border-strong);
-  border-radius: var(--radius-md);
-  background: transparent;
-}
-.empty {
-  text-align: center;
-  padding: 12px;
-}
-.order-cell {
-  position: relative;
-  cursor: pointer;
-  border: 2px solid transparent;
-  border-radius: var(--radius-md);
-  padding: 4px;
-  background: var(--surface-subtle);
-}
-.order-cell.selected {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-soft);
-}
-.order-cell.drop-before::before,
-.order-cell.drop-after::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  border-radius: 2px;
-  background: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-  z-index: 2;
-}
-.order-cell.drop-before::before {
-  left: -5px;
-}
-.order-cell.drop-after::after {
-  right: -5px;
-}
-.order-canvas {
-  position: relative;
-  background: #fff;
-  border: 1px solid var(--border);
-  overflow: hidden;
-}
-.order-canvas img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
-}
-.order-badge {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  background: var(--accent);
-  color: #fff;
-  border-radius: 999px;
-  font-size: var(--font-xs);
-  padding: 1px 6px;
-}
-.order-tools {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  display: flex;
-  justify-content: space-between;
-  background: rgba(255, 255, 255, 0.88);
-  opacity: 0;
-  transition: opacity 0.12s ease;
-}
-.order-cell:hover .order-tools,
-.order-cell:focus-within .order-tools {
-  opacity: 1;
-}
-.order-label {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--font-xs);
-  color: var(--muted);
-  padding-top: 4px;
-  min-width: 0;
-}
-.order-label span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .result-line {
   margin-top: 8px;
 }
@@ -912,5 +839,11 @@ onBeforeUnmount(() => {
 .dnd-log-line {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   word-break: break-all;
+}
+</style>
+
+<style scoped>
+.result-hint {
+  margin-bottom: 8px;
 }
 </style>
