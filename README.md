@@ -4,6 +4,7 @@ Cross-platform Rust CLI for PDF and image conversion utilities.
 
 ## Features
 
+- `print` opens the PDF print workspace: per-page thumbnails, page selection, full-page preview, and printing only the selected pages.
 - `p2i` converts a PDF into one grid PNG or per-page PNG files.
 - `i2p` merges images into a single PDF.
 - `pdf` supports PDF merge and split workflows.
@@ -155,6 +156,21 @@ If none of these match, the error lists every path that was searched.
 2. The `DHLR_BROWSER` environment variable
 3. `msedge`, `microsoft-edge`, `chrome`, `google-chrome`, `chromium`, `brave-browser`, or `brave` on `PATH`
 4. Known install locations for Edge, Chrome, and Brave on Windows, and `/Applications` bundles on macOS
+
+## PDF printing
+
+The GUI adds a **PDF 打印** page (`/pdf/print`) that:
+
+- renders thumbnails on demand (400px wide JPEG) as you scroll, instead of rendering the whole document up front;
+- renders a full-size preview for the selected page on demand (PNG, up to 2400px wide, contains the whole page);
+- extracts only the selected pages into a temporary PDF and sends that to the system printer, so print quality stays vector.
+
+Platform support:
+
+- macOS: printing uses `lp` (CUPS). Printers come from `lpstat -a`; without `--printer`/selection the system default is used.
+- Windows: printing prefers SumatraPDF, then Adobe Acrobat/Reader in silent mode; if neither is installed it falls back to the Windows `print` verb, which opens the default PDF viewer's print dialog.
+
+Rendered previews are cached under the app cache directory (`pdf-print/<fingerprint>/`) and reused across visits.
 
 ## macOS
 

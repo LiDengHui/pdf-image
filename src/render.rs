@@ -32,6 +32,68 @@ pub fn render_pdf(input: &Path, dpi: f64, threads: usize) -> Result<Vec<Rendered
     render_pdf_with_progress(input, dpi, threads, &progress)
 }
 
+/// 读取 PDF 页数，不渲染任何页面。
+pub fn page_count(input: &Path) -> Result<u32> {
+    let (_, page_count) = prepare_renderable_pdf_bytes(input)?;
+    Ok(page_count as u32)
+}
+
+/// 只渲染一页，按目标宽度输出 PNG 或 JPEG，返回实际像素尺寸。
+/// `index` 为 0 基页索引。
+pub fn render_page_png(
+    input: &Path,
+    index: usize,
+    target_width: u32,
+    output: &Path,
+    jpeg: bool,
+) -> Result<(u32, u32)> {
+    if target_width == 0 {
+        return Err(AppError::InvalidDpi(f64::from(target_width)));
+    }
+    let (bytes, page_count) = prepare_renderable_pdf_bytes(input)?;
+    if index >= page_count {
+        return Err(AppError::PrintPdf(format!(
+            "page {} is outside 1..={page_count}",
+            index + 1
+        )));
+    }
+
+    let image = render_page_at_width(bytes, index, target_width)?;
+    let width = image.width();
+    let height = image.height();
+    if let Some(parent) = output.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    if jpeg {
+        let rgb = image::DynamicImage::ImageRgba8(image).to_rgb8();
+        rgb.save_with_format(output, image::ImageFormat::Jpeg)?;
+    } else {
+        image.save_with_format(output, image::ImageFormat::Png)?;
+    }
+    Ok((width, height))
+}
+
+/// 读取已渲染图片的像素尺寸（不需要重新解码整张图）。
+pub fn read_image_size(path: &Path) -> Option<(u32, u32)> {
+    image::image_dimensions(path).ok()
+}
+
+fn render_page_at_width(bytes: Arc<Vec<u8>>, index: usize, target_width: u32) -> Result<RgbaImage> {
+    let pdfium = bind_pdfium()?;
+    let document = pdfium.load_pdf_from_byte_vec((*bytes).clone(), None)?;
+    let page = document.pages().get(index as PdfPageIndex)?;
+    let aspect = page.height().value / page.width().value.max(f32::EPSILON);
+    let target_height = ((target_width as f32 * aspect).round() as Pixels).max(1);
+    let config = PdfRenderConfig::new()
+        .set_target_width(target_width as Pixels)
+        .set_maximum_height(target_height)
+        .use_print_quality(false)
+        .set_text_smoothing(true)
+        .set_image_smoothing(true)
+        .render_form_data(true);
+    Ok(page.render_with_config(&config)?.as_image()?.into_rgba8())
+}
+
 pub fn render_pdf_with_progress(
     input: &Path,
     dpi: f64,

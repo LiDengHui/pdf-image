@@ -1,0 +1,212 @@
+use std::path::{Path, PathBuf};
+
+use lopdf::{Document as LoDocument, Object, dictionary};
+use pdf_to_image::print::{PageSize, extract_pages, page_sizes, parse_page_ranges, print_plan};
+use tempfile::tempdir;
+
+#[test]
+fn parse_page_ranges_accepts_ranges_and_lists() {
+    assert_eq!(parse_page_ranges("1-3,5", 10).unwrap(), vec![1, 2, 3, 5]);
+    assert_eq!(parse_page_ranges("3,1,2", 10).unwrap(), vec![1, 2, 3]);
+    assert_eq!(parse_page_ranges("5-3", 10).unwrap(), vec![3, 4, 5]);
+    assert_eq!(parse_page_ranges(" 2 , 4-5 ", 10).unwrap(), vec![2, 4, 5]);
+}
+
+#[test]
+fn parse_page_ranges_clamps_to_document_and_rejects_junk() {
+    assert_eq!(parse_page_ranges("0,99", 5).unwrap(), Vec::<u32>::new());
+    assert_eq!(parse_page_ranges("3-99", 5).unwrap(), vec![3, 4, 5]);
+    assert_eq!(parse_page_ranges("", 5).unwrap(), Vec::<u32>::new());
+    assert!(parse_page_ranges("1-2,x", 5).is_err());
+    assert!(parse_page_ranges("1--2", 5).is_err());
+}
+
+#[test]
+fn page_sizes_reads_media_boxes_without_rendering() {
+    let temp = tempdir().expect("temp dir");
+    let input = write_fixture_pdf(temp.path(), "sizes", &[(100.0, 200.0), (300.0, 400.0)]);
+
+    assert_eq!(
+        page_sizes(&input).unwrap(),
+        vec![
+            PageSize { width: 100.0, height: 200.0, rotation: 0 },
+            PageSize { width: 300.0, height: 400.0, rotation: 0 },
+        ]
+    );
+}
+
+#[test]
+fn page_sizes_swaps_dimensions_for_quarter_turns() {
+    let temp = tempdir().expect("temp dir");
+    let input = write_rotated_pdf(temp.path(), "rotated", (100.0, 200.0), 90);
+
+    assert_eq!(
+        page_sizes(&input).unwrap(),
+        vec![PageSize { width: 200.0, height: 100.0, rotation: 90 }]
+    );
+}
+
+#[test]
+fn extract_pages_keeps_selected_pages_in_order() {
+    let temp = tempdir().expect("temp dir");
+    let input = write_fixture_pdf(
+        temp.path(),
+        "extract",
+        &[(100.0, 120.0), (200.0, 120.0), (300.0, 120.0), (400.0, 120.0)],
+    );
+    let output = temp.path().join("selected.pdf");
+
+    extract_pages(&input, &[4, 2], &output).expect("extract succeeds");
+
+    let widths = page_sizes(&output)
+        .unwrap()
+        .into_iter()
+        .map(|size| size.width)
+        .collect::<Vec<_>>();
+    assert_eq!(widths, vec![200.0, 400.0]);
+}
+
+#[test]
+fn extract_pages_rejects_empty_selection() {
+    let temp = tempdir().expect("temp dir");
+    let input = write_fixture_pdf(temp.path(), "empty", &[(100.0, 120.0)]);
+    let output = temp.path().join("out.pdf");
+
+    assert!(extract_pages(&input, &[], &output).is_err());
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn print_plan_uses_lp_on_macos() {
+    let plan = print_plan(Path::new("/tmp/a.pdf"), Some("Office"), 2);
+    assert_eq!(plan.program, "lp");
+    assert_eq!(
+        plan.args,
+        vec![
+            "-n".to_string(),
+            "2".to_string(),
+            "-d".to_string(),
+            "Office".to_string(),
+            "/tmp/a.pdf".to_string()
+        ]
+    );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn print_plan_omits_printer_when_defaulted() {
+    let plan = print_plan(Path::new("/tmp/a.pdf"), None, 1);
+    assert_eq!(plan.program, "lp");
+    assert!(!plan.args.iter().any(|arg| arg == "-d"));
+}
+
+fn write_fixture_pdf(root: &Path, stem: &str, pages: &[(f32, f32)]) -> PathBuf {
+    let mut doc = LoDocument::with_version("1.5");
+    let pages_id = doc.new_object_id();
+    let mut refs = Vec::new();
+    for (width, height) in pages {
+        let id = doc.new_object_id();
+        refs.push(Object::Reference(id));
+        doc.objects.insert(
+            id,
+            Object::Dictionary(dictionary! {
+                "Type" => "Page",
+                "Parent" => pages_id,
+                "MediaBox" => vec![
+                    0.into(),
+                    0.into(),
+                    (*width as i64).into(),
+                    (*height as i64).into()
+                ],
+                "Resources" => dictionary! {},
+                "Contents" => Object::Null
+            }),
+        );
+    }
+    doc.objects.insert(
+        pages_id,
+        Object::Dictionary(dictionary! {
+            "Type" => "Pages",
+            "Kids" => refs,
+            "Count" => pages.len() as i64
+        }),
+    );
+    let catalog_id = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
+    doc.trailer.set("Root", catalog_id);
+    doc.compress();
+    let path = root.join(format!("{stem}.pdf"));
+    doc.save(&path).expect("fixture pdf written");
+    path
+}
+
+fn write_rotated_pdf(root: &Path, stem: &str, size: (f32, f32), rotation: i64) -> PathBuf {
+    let mut doc = LoDocument::with_version("1.5");
+    let pages_id = doc.new_object_id();
+    let page_id = doc.new_object_id();
+    doc.objects.insert(
+        page_id,
+        Object::Dictionary(dictionary! {
+            "Type" => "Page",
+            "Parent" => pages_id,
+            "MediaBox" => vec![
+                0.into(),
+                0.into(),
+                (size.0 as i64).into(),
+                (size.1 as i64).into()
+            ],
+            "Rotate" => rotation,
+            "Resources" => dictionary! {},
+            "Contents" => Object::Null
+        }),
+    );
+    doc.objects.insert(
+        pages_id,
+        Object::Dictionary(dictionary! {
+            "Type" => "Pages",
+            "Kids" => vec![Object::Reference(page_id)],
+            "Count" => 1
+        }),
+    );
+    let catalog_id = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
+    doc.trailer.set("Root", catalog_id);
+    doc.compress();
+    let path = root.join(format!("{stem}.pdf"));
+    doc.save(&path).expect("fixture pdf written");
+    path
+}
+
+#[test]
+fn end_to_end_select_extract_and_render_real_pdf() {
+    let temp = tempdir().expect("temp dir");
+    let input = write_fixture_pdf(
+        temp.path(),
+        "e2e",
+        &[(200.0, 300.0), (200.0, 300.0), (200.0, 300.0)],
+    );
+
+    let sizes = page_sizes(&input).unwrap();
+    let pages = parse_page_ranges("1,3", sizes.len() as u32).unwrap();
+    assert_eq!(pages, vec![1, 3]);
+
+    let picked = temp.path().join("picked.pdf");
+    extract_pages(&input, &pages, &picked).unwrap();
+    assert_eq!(page_sizes(&picked).unwrap().len(), 2);
+
+    let preview = temp.path().join("preview.png");
+    let (width, height) = pdf_to_image::render::render_page_png(&input, 0, 800, &preview, false).unwrap();
+    assert_eq!(width, 800);
+    assert!(height > 800, "portrait page should be taller than wide");
+
+    let plan = print_plan(&picked, None, 1);
+    assert!(!plan.program.is_empty());
+}
+
+#[test]
+fn extract_pages_rejects_out_of_range_selection_without_writing() {
+    let temp = tempdir().expect("temp dir");
+    let input = write_fixture_pdf(temp.path(), "invalid", &[(100.0, 100.0)]);
+    let output = temp.path().join("should-not-exist.pdf");
+
+    assert!(extract_pages(&input, &[99], &output).is_err());
+    assert!(!output.exists());
+}

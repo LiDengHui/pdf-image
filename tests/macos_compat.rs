@@ -62,3 +62,11 @@ fn readme_documents_macos_setup() {
     assert!(readme.contains("brew install pandoc"));
     assert!(readme.contains("pnpm tauri build"));
 }
+
+#[test]
+fn print_module_is_exposed_for_gui_commands() {
+    // GUI 打印命令依赖这两个公开入口，缺失会导致 Tauri 命令无法编译。
+    let _ = pdf_to_image::print::print_plan;
+    let _ = pdf_to_image::print::parse_page_ranges;
+    let _ = pdf_to_image::render::render_page_png;
+}

@@ -133,6 +133,7 @@ const menuGroups = [
       { path: "/pdf/to-image", label: "PDF 转图片", icon: Document },
       { path: "/pdf/merge", label: "PDF 合并", icon: DocumentCopy },
       { path: "/pdf/split", label: "PDF 拆分", icon: Files },
+      { path: "/pdf/print", label: "PDF 打印", icon: Printer },
     ],
   },
   {

@@ -10,6 +10,7 @@ pub mod mermaid;
 pub mod pandoc;
 pub mod pdf2image;
 pub mod pdf_ops;
+pub mod print;
 pub mod progress;
 pub mod render;
 pub mod tool_paths;

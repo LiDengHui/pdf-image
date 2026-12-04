@@ -5,6 +5,7 @@ import type { RouteLocationNormalized } from "vue-router";
 const PdfToImage = () => import("../views/PdfToImage.vue");
 const PdfMerge = () => import("../views/PdfMerge.vue");
 const PdfSplit = () => import("../views/PdfSplit.vue");
+const PdfPrint = () => import("../views/PdfPrint.vue");
 const Image2Pdf = () => import("../views/Image2Pdf.vue");
 const ImageMerge = () => import("../views/ImageMerge.vue");
 const ImageCrop = () => import("../views/ImageCrop.vue");
@@ -37,6 +38,12 @@ export const routes = [
     name: "pdf-split",
     component: PdfSplit,
     meta: { label: "PDF 拆分", group: "PDF 工具" },
+  },
+  {
+    path: "/pdf/print",
+    name: "pdf-print",
+    component: PdfPrint,
+    meta: { label: "PDF 打印", group: "PDF 工具" },
   },
   {
     path: "/image/to-pdf",
