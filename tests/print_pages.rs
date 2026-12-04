@@ -291,3 +291,38 @@ fn compose_pages_inserts_pages_from_two_documents_and_saves() {
     let widths = page_sizes(&output).unwrap().into_iter().map(|s| s.width).collect::<Vec<_>>();
     assert_eq!(widths, vec![111.0, 444.0, 333.0, 222.0]);
 }
+
+#[test]
+fn cancellable_sink_reports_cancellation_to_callers() {
+    use pdf_to_image::progress::{CancellableProgressSink, ProgressSink, check_cancelled};
+
+    let sink = CancellableProgressSink::new();
+    assert!(!sink.is_cancelled());
+    assert!(check_cancelled(&sink).is_ok());
+
+    sink.cancel();
+    assert!(sink.is_cancelled());
+    let error = check_cancelled(&sink).unwrap_err().to_string();
+    assert!(error.contains("取消"), "unexpected error: {error}");
+}
+
+#[test]
+fn cancel_stops_batch_conversion_between_items() {
+    use pdf_to_image::progress::CancellableProgressSink;
+    use pdf_to_image::progress::check_cancelled;
+
+    // 批量场景：第一项完成后取消，第二项开始前必须退出。
+    let sink = CancellableProgressSink::new();
+    let mut processed = 0;
+    for index in 0..5 {
+        if check_cancelled(&sink).is_err() {
+            break;
+        }
+        processed += 1;
+        if index == 0 {
+            sink.cancel();
+        }
+    }
+
+    assert_eq!(processed, 1, "cancellation must stop before the next item");
+}

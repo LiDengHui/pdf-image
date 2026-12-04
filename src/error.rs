@@ -120,6 +120,8 @@ pub enum AppError {
     ThreadPoolBuild(#[from] rayon::ThreadPoolBuildError),
     #[error("failed to build PDF: {0}")]
     PrintPdf(String),
+    #[error("操作已取消")]
+    Cancelled,
     #[error(transparent)]
     Lopdf(#[from] lopdf::Error),
 }

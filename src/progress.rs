@@ -37,6 +37,20 @@ pub enum ProgressEvent {
 
 pub trait ProgressSink: Send + Sync {
     fn on_event(&self, _event: ProgressEvent) {}
+
+    /// 是否已请求取消；默认永不取消，可取消的 sink 覆写它。
+    fn is_cancelled(&self) -> bool {
+        false
+    }
+}
+
+/// 循环内统一调用：可取消的 sink 返回错误，其余为空操作。
+pub fn check_cancelled(sink: &dyn ProgressSink) -> crate::Result<()> {
+    if sink.is_cancelled() {
+        Err(crate::AppError::Cancelled)
+    } else {
+        Ok(())
+    }
 }
 
 #[derive(Default)]
@@ -170,4 +184,33 @@ pub fn render_progress_sink_for(stderr_is_terminal: bool) -> Box<dyn ProgressSin
     }
 
     Box::new(NoopProgressSink)
+}
+
+/// 协作式取消：任务在循环里逐项检查 `is_cancelled()`，返回 `Cancelled` 错误。
+#[derive(Default)]
+pub struct CancellableProgressSink {
+    cancelled: std::sync::atomic::AtomicBool,
+}
+
+impl CancellableProgressSink {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn cancel(&self) {
+        self.cancelled
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.cancelled.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+
+}
+
+impl ProgressSink for CancellableProgressSink {
+    fn is_cancelled(&self) -> bool {
+        self.is_cancelled()
+    }
 }

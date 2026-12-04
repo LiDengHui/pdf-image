@@ -23,9 +23,31 @@ pub struct ProgressPayload {
 
 struct TauriProgressSink {
     app: AppHandle,
+    cancelled: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
+impl TauriProgressSink {
+    fn new(app: AppHandle) -> Self {
+        Self {
+            app,
+            cancelled: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        }
+    }
+}
+
+/// 前端调用取消时置位；执行中的任务在下一个循环检查点退出。
+static CANCEL_FLAG: std::sync::OnceLock<std::sync::Arc<std::sync::atomic::AtomicBool>> =
+    std::sync::OnceLock::new();
+
 impl ProgressSink for TauriProgressSink {
+    fn is_cancelled(&self) -> bool {
+        self.cancelled.load(std::sync::atomic::Ordering::Relaxed)
+            || CANCEL_FLAG
+                .get()
+                .map(|flag| flag.load(std::sync::atomic::Ordering::Relaxed))
+                .unwrap_or(false)
+    }
+
     fn on_event(&self, event: ProgressEvent) {
         let payload = match event {
             ProgressEvent::RenderStarted { total_pages } => ProgressPayload {
@@ -264,7 +286,7 @@ async fn pdf2image(app: AppHandle, payload: Pdf2ImagePayload) -> Result<(), Stri
         dpi: payload.dpi,
         threads: parse_thread_count(&payload.threads),
     };
-    let sink = TauriProgressSink { app };
+    let sink = TauriProgressSink::new(app);
     pdf_to_image::run_with_progress(
         Cli {
             command: Command::P2I(args),
@@ -283,7 +305,7 @@ async fn image2pdf(app: AppHandle, payload: Image2PdfPayload) -> Result<String, 
         page_size: parse_page_size(&payload.page_size),
     };
     let output = pdf_to_image::image2pdf::resolve_output(&args).map_err(|e| e.to_string())?;
-    let sink = TauriProgressSink { app };
+    let sink = TauriProgressSink::new(app);
     pdf_to_image::run_with_progress(
         Cli {
             command: Command::I2P(args),
@@ -325,7 +347,7 @@ fn fnv1a(path: &[u8], stamp: u64, size: u64) -> u64 {
 
 #[tauri::command]
 async fn word2pdf(app: AppHandle, payload: Word2PdfPayload) -> Result<Word2PdfResultDto, String> {
-    let sink = TauriProgressSink { app };
+    let sink = TauriProgressSink::new(app);
     tauri::async_runtime::spawn_blocking(move || {
         let options = pdf_to_image::word2pdf::Word2PdfOptions {
             same_location: true,
@@ -392,6 +414,24 @@ async fn pdf_compose(payload: PdfComposePayload) -> Result<(), String> {
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn cancel_task() -> Result<(), String> {
+    let flag = CANCEL_FLAG.get_or_init(|| {
+        std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false))
+    });
+    flag.store(true, std::sync::atomic::Ordering::Relaxed);
+    Ok(())
+}
+
+#[tauri::command]
+async fn reset_cancel() -> Result<(), String> {
+    let flag = CANCEL_FLAG.get_or_init(|| {
+        std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false))
+    });
+    flag.store(false, std::sync::atomic::Ordering::Relaxed);
+    Ok(())
 }
 
 #[tauri::command]
@@ -1001,6 +1041,8 @@ pub fn run() {
             pdf_merge,
             pdf_split,
             word2pdf,
+            cancel_task,
+            reset_cancel,
             pdf_compose,
             pdf_print_page_sizes,
             pdf_print_render_page,

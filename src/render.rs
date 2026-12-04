@@ -110,6 +110,7 @@ pub fn render_pdf_with_progress(
     });
     let mut pages = Vec::with_capacity(page_count);
     for index in 0..page_count {
+        crate::progress::check_cancelled(progress)?;
         pages.push(render_page(bytes.clone(), index, dpi)?);
         progress.on_event(ProgressEvent::PageRendered(PageProgress {
             completed_items: index + 1,

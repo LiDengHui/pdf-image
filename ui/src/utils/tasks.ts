@@ -25,13 +25,13 @@ export interface Task {
   createdAt: number;
   finishedAt?: number;
   logs: TaskLog[];
-  run: () => Promise<unknown>;
+  run: (signal: { cancelled: boolean }) => Promise<unknown>;
 }
 
 export interface TaskInput {
   kind: string;
   title: string;
-  run: () => Promise<unknown>;
+  run: (signal: { cancelled: boolean }) => Promise<unknown>;
 }
 
 const MAX_LOGS = 60;
@@ -103,6 +103,26 @@ function current(): Task | null {
   return tasks.find((task) => task.status === "running") ?? null;
 }
 
+const cancelSignals = new Map<number, { cancelled: boolean }>();
+
+/** 取消排队中或执行中的任务；执行中的任务会在下一个检查点退出。 */
+export async function cancelTask(id: number) {
+  const task = tasks.find((item) => item.id === id);
+  if (!task) return;
+  if (task.status === "queued") {
+    task.status = "cancelled";
+    task.finishedAt = Date.now();
+    taskLog(task, "已取消（未执行）");
+    return;
+  }
+  const signal = cancelSignals.get(id);
+  if (signal) signal.cancelled = true;
+  if ("__TAURI_INTERNALS__" in window) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("cancel_task").catch(() => undefined);
+  }
+}
+
 let draining = false;
 
 async function drain() {
@@ -113,13 +133,20 @@ async function drain() {
       const next = tasks.find((task) => task.status === "queued");
       if (!next) break;
       next.status = "running";
+      const signal = { cancelled: false };
+      cancelSignals.set(next.id, signal);
       next.progress = undefined;
       next.stage = undefined;
       next.detail = undefined;
       taskLog(next, `开始执行 ${next.kind}`);
 
       try {
-        const result = await next.run();
+        const result = await next.run(signal);
+        if (signal.cancelled) {
+          next.status = "cancelled";
+          taskLog(next, "已取消");
+          continue;
+        }
         next.status = "success";
         next.progress = 1;
         if (typeof result === "string" && result) next.output = result;

@@ -55,12 +55,16 @@ function runCommand(command: string, payload: unknown) {
   return submitTask({
     kind: command,
     title: describeCommand(command, payload),
-    run: async () => {
+    run: async (signal) => {
       const task = activeTask.value;
+      if ("__TAURI_INTERNALS__" in window) {
+        await invoke("reset_cancel").catch(() => undefined);
+      }
       const result = await invoke(command, { payload });
       const output = outputOf(payload, result);
       if (task && output) task.output = output;
       recordRecent(route.path);
+      if (signal.cancelled) throw new Error("操作已取消");
       return result;
     },
   });

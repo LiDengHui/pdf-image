@@ -137,6 +137,7 @@ pub fn run_with_progress(
     let mut skipped = Vec::new();
 
     for (index, input) in files.iter().enumerate() {
+        crate::progress::check_cancelled(progress)?;
         let output = if options.same_location {
             default_output_for(input)
         } else {

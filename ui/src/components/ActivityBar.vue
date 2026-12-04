@@ -12,6 +12,7 @@ import {
 } from "@element-plus/icons-vue";
 import {
   activeTask,
+  cancelTask,
   queuedCount,
   recentTasks,
   removeTask,
@@ -64,6 +65,16 @@ const statusIcon = (task: Task) => {
 
 const statusClass = (task: Task) => `task-${task.status}`;
 
+async function stopCurrent() {
+  const task = activeTask.value;
+  if (!task) return;
+  await cancelTask(task.id);
+}
+
+async function stopTask(task: Task) {
+  await cancelTask(task.id);
+}
+
 async function reveal(path: string) {
   try {
     await revealItemInDir(path);
@@ -105,6 +116,17 @@ async function clearFinished() {
         >{{ percent }}%</span
       >
       <span v-else-if="runningCount > 0" class="activity-percent">…</span>
+      <span
+        v-if="current"
+        class="activity-stop"
+        role="button"
+        tabindex="0"
+        title="取消当前任务"
+        @click.stop="stopCurrent"
+        @keydown.enter.stop.prevent="stopCurrent"
+      >
+        取消
+      </span>
       <span class="activity-toggle">{{ open ? "收起" : "详情" }}</span>
     </button>
 
@@ -227,6 +249,14 @@ async function clearFinished() {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+.activity-stop {
+  color: var(--danger);
+  font-size: 12px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--danger-soft);
+  flex-shrink: 0;
+}
 .activity-toggle {
   color: var(--accent);
   font-size: 12px;
@@ -268,6 +298,9 @@ async function clearFinished() {
   font-size: 14px;
   margin-top: 1px;
   flex-shrink: 0;
+}
+.task-cancelled .task-icon {
+  color: var(--muted);
 }
 .task-success .task-icon {
   color: var(--success);

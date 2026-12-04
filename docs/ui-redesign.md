@@ -150,6 +150,13 @@
 - **任务标题可读化**：`ui/src/utils/describe.ts` 把命令名与参数翻译成「PDF 合并 · 3 个文件」「Word 转 PDF · 报告.docx」「打印 · 2 段页码」这类短标题，任务列表与状态条不再只显示 `pdf_merge`。
 - **最近使用**：任务成功时记录当前页面到 `localStorage`（最多 5 条），首页新增「最近使用」分组，和「收藏」并列。
 
+## 六点十一、长任务可取消
+
+- **协作式取消**：`ProgressSink` 新增 `is_cancelled()` 默认方法，`CancellableProgressSink` 覆写它；循环内统一调用 `progress::check_cancelled`，返回 `AppError::Cancelled`（中文提示「操作已取消」）。
+- **接入点**：PDF 渲染逐页循环、Word 批量转换逐文件循环都在每轮开头检查，取消后不再处理下一项。
+- **Tauri 桥接**：新增 `cancel_task` / `reset_cancel` 命令，通过 `CANCEL_FLAG` 与 sink 共享取消状态；每次任务开始前重置，避免上一次的取消影响下一次。
+- **前端**：任务条当前任务右侧出现「取消」胶囊；排队中的任务直接标为已取消，执行中的任务在下一个检查点退出并记入任务记录（状态 `cancelled`）。
+
 ## 七、后续建议（未实施）
 
 - 把「页面编辑」的左右双栏在窄窗口下改为上下堆叠（容器查询）
