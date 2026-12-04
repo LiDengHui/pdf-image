@@ -133,6 +133,20 @@ pub struct PdfSplitPayload {
 }
 
 #[derive(serde::Deserialize, Debug)]
+pub struct Word2PdfPayload {
+    pub inputs: Vec<String>,
+    pub skip_existing: Option<bool>,
+    pub page_size: Option<String>,
+    pub margin: Option<f32>,
+}
+
+#[derive(serde::Serialize, Debug)]
+pub struct Word2PdfResultDto {
+    pub converted: Vec<String>,
+    pub skipped: Vec<String>,
+}
+
+#[derive(serde::Deserialize, Debug)]
 pub struct PdfComposePayload {
     pub primary: String,
     pub extra: Vec<String>,
@@ -307,6 +321,47 @@ fn fnv1a(path: &[u8], stamp: u64, size: u64) -> u64 {
         hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
     }
     hash
+}
+
+#[tauri::command]
+async fn word2pdf(app: AppHandle, payload: Word2PdfPayload) -> Result<Word2PdfResultDto, String> {
+    let sink = TauriProgressSink { app };
+    tauri::async_runtime::spawn_blocking(move || {
+        let options = pdf_to_image::word2pdf::Word2PdfOptions {
+            same_location: true,
+            skip_existing: payload.skip_existing.unwrap_or(false),
+            page_size: if payload
+                .page_size
+                .as_deref()
+                .map(|value| value.eq_ignore_ascii_case("letter"))
+                .unwrap_or(false)
+            {
+                pdf_to_image::Md2PdfPageSize::Letter
+            } else {
+                pdf_to_image::Md2PdfPageSize::A4
+            },
+            margin: payload.margin.unwrap_or(18.0),
+            pandoc: None,
+            browser: None,
+        };
+        let inputs = payload.inputs.into_iter().map(PathBuf::from).collect::<Vec<_>>();
+        pdf_to_image::word2pdf::run_with_progress(&inputs, &options, &sink)
+            .map(|result| Word2PdfResultDto {
+                converted: result
+                    .converted
+                    .into_iter()
+                    .map(|path| path.to_string_lossy().to_string())
+                    .collect(),
+                skipped: result
+                    .skipped
+                    .into_iter()
+                    .map(|path| path.to_string_lossy().to_string())
+                    .collect(),
+            })
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -938,6 +993,7 @@ pub fn run() {
             image2pdf,
             pdf_merge,
             pdf_split,
+            word2pdf,
             pdf_compose,
             pdf_print_page_sizes,
             pdf_print_render_page,

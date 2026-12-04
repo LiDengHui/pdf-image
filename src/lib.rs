@@ -14,6 +14,7 @@ pub mod print;
 pub mod progress;
 pub mod render;
 pub mod tool_paths;
+pub mod word2pdf;
 
 use std::io::{self, IsTerminal};
 use std::path::PathBuf;
@@ -69,6 +70,8 @@ pub enum Command {
     Md2Docx(Md2DocxArgs),
     #[command(name = "md2pdf")]
     Md2Pdf(Md2PdfArgs),
+    #[command(name = "word2pdf")]
+    Word2Pdf(Word2PdfArgs),
     #[command(skip)]
     Pdf(PdfArgs),
     #[command(skip)]
@@ -112,6 +115,22 @@ pub struct Md2DocxArgs {
     pub output: Option<PathBuf>,
     #[arg(long)]
     pub pandoc: Option<PathBuf>,
+}
+
+#[derive(Debug, Args, Clone)]
+pub struct Word2PdfArgs {
+    #[arg(required = true)]
+    pub inputs: Vec<PathBuf>,
+    #[arg(long)]
+    pub page_size: Option<Md2PdfPageSize>,
+    #[arg(long, default_value_t = 18.0)]
+    pub margin: f32,
+    #[arg(long)]
+    pub skip_existing: bool,
+    #[arg(long)]
+    pub pandoc: Option<PathBuf>,
+    #[arg(long)]
+    pub browser: Option<PathBuf>,
 }
 
 #[derive(Debug, Args, Clone)]
@@ -247,8 +266,9 @@ pub enum ImagePdfPageSize {
     A4,
 }
 
-#[derive(Clone, Debug, ValueEnum, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, ValueEnum, PartialEq, Eq)]
 pub enum Md2PdfPageSize {
+    #[default]
     A4,
     Letter,
 }
@@ -303,6 +323,24 @@ pub fn run_with_progress(cli: Cli, progress: &dyn ProgressSink) -> Result<()> {
         Command::AddPath(args) => add_path::run_with_progress(args, progress),
         Command::Md2Docx(args) => md2docx::run_with_progress(args, progress),
         Command::Md2Pdf(args) => md2pdf::run_with_progress(args, progress),
+        Command::Word2Pdf(args) => {
+            let options = word2pdf::Word2PdfOptions {
+                same_location: true,
+                skip_existing: args.skip_existing,
+                page_size: args.page_size.unwrap_or_default(),
+                margin: args.margin,
+                pandoc: args.pandoc,
+                browser: args.browser,
+            };
+            let result = word2pdf::run_with_progress(&args.inputs, &options, progress)?;
+            for path in &result.converted {
+                println!("Wrote pdf: {}", path.display());
+            }
+            for path in &result.skipped {
+                println!("Skipped existing: {}", path.display());
+            }
+            Ok(())
+        }
     }
 }
 

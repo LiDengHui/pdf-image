@@ -136,6 +136,7 @@ const menuGroups = [
       { path: "/pdf/split", label: "PDF 拆分", icon: Files },
       { path: "/pdf/print", label: "PDF 打印", icon: Printer },
       { path: "/pdf/compose", label: "PDF 页面编辑", icon: DocumentAdd },
+      { path: "/word/to-pdf", label: "Word 转 PDF", icon: Document },
     ],
   },
   {

@@ -1,0 +1,190 @@
+<script setup lang="ts">
+import { computed, inject, ref } from "vue";
+import type { Ref } from "vue";
+import { invoke } from "@tauri-apps/api/core";
+import { ElMessage } from "element-plus";
+import { Document, FolderOpened } from "@element-plus/icons-vue";
+import FileDropZone from "../components/FileDropZone.vue";
+import { useSessionState } from "../utils/sessionState";
+
+interface Word2PdfResultDto {
+  converted: string[];
+  skipped: string[];
+}
+
+const running = inject<Ref<boolean>>("running")!;
+const pushLog = inject<((message: string) => void) | null>("pushLog", null);
+
+const inputs = useSessionState<string[]>("word2pdf.inputs", []);
+const pageSize = useSessionState("word2pdf.pageSize", "a4");
+const skipExisting = useSessionState("word2pdf.skipExisting", false);
+const result = ref<Word2PdfResultDto | null>(null);
+const busy = ref(false);
+
+const docxFiles = computed(() =>
+  inputs.value.filter((path) => path.toLowerCase().endsWith(".docx")),
+);
+const directoryInputs = computed(() =>
+  inputs.value.filter((path) => !/\.[^\\/]+$/.test(path)),
+);
+const targetCount = computed(() => {
+  if (directoryInputs.value.length > 0)
+    return `目录：${directoryInputs.value[0]}`;
+  return `${docxFiles.value.length} 个文件`;
+});
+
+async function pickFiles() {
+  const paths = await invoke<string[]>("select_files", { filter: "docx" });
+  if (paths?.length) inputs.value = [...inputs.value, ...paths];
+}
+
+async function pickFolder() {
+  const path = await invoke<string | null>("select_folder");
+  if (path) inputs.value = [path];
+}
+
+function onDrop(files: string[]) {
+  const accepted = files.filter((file) => {
+    if (file.toLowerCase().endsWith(".docx")) return true;
+    // 目录在 Tauri 拖放里也会以路径形式进来，保留无扩展名的项
+    return !/\.[^\\/]+$/.test(file);
+  });
+  if (accepted.length) inputs.value = [...inputs.value, ...accepted];
+}
+
+async function convert() {
+  if (inputs.value.length === 0) {
+    ElMessage.warning("请先选择 Word 文件或目录");
+    return;
+  }
+  busy.value = true;
+  result.value = null;
+  try {
+    const output = await invoke<Word2PdfResultDto>("word2pdf", {
+      payload: {
+        inputs: inputs.value,
+        skip_existing: skipExisting.value,
+        page_size: pageSize.value,
+        margin: 18,
+      },
+    });
+    result.value = output;
+    pushLog?.(`转换完成：${output.converted.length} 个`);
+    ElMessage.success(
+      output.converted.length > 0
+        ? `已生成 ${output.converted.length} 个 PDF`
+        : "没有需要转换的文件",
+    );
+  } catch (error) {
+    ElMessage.error(String(error));
+  } finally {
+    busy.value = false;
+  }
+}
+</script>
+
+<template>
+  <div>
+    <FileDropZone
+      title="导入 Word 文件或目录"
+      hint="支持单个 .docx、多个 .docx，或一个目录批量转换。"
+      :chips="['单个转换', '目录批量', '同名同目录输出']"
+      @drop="onDrop"
+    />
+
+    <el-card shadow="never" class="form-card">
+      <template #header>输入</template>
+      <div class="form-row-btns">
+        <el-button @click="pickFiles">
+          <el-icon><Document /></el-icon>
+          选择 Word 文件
+        </el-button>
+        <el-button @click="pickFolder">
+          <el-icon><FolderOpened /></el-icon>
+          选择目录
+        </el-button>
+        <el-button @click="inputs = []">清空</el-button>
+      </div>
+
+      <div v-if="inputs.length === 0" class="empty muted-text">
+        尚未选择输入。
+      </div>
+      <ul v-else class="input-list">
+        <li v-for="path in inputs" :key="path" :title="path">{{ path }}</li>
+      </ul>
+
+      <div class="summary muted-text">
+        当前：{{ targetCount }}；输出与源文件同名、同目录（扩展名改为 .pdf）。
+      </div>
+    </el-card>
+
+    <el-card shadow="never" class="form-card">
+      <template #header>参数</template>
+      <el-form inline label-width="auto">
+        <el-form-item label="纸张">
+          <el-radio-group v-model="pageSize">
+            <el-radio-button value="a4">A4</el-radio-button>
+            <el-radio-button value="letter">Letter</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="已存在 PDF">
+          <el-checkbox v-model="skipExisting" label="跳过不覆盖" />
+        </el-form-item>
+      </el-form>
+    </el-card>
+
+    <div class="action-bar">
+      <div>
+        <div class="action-title">开始转换</div>
+        <div class="muted-text">
+          每个 Word 各自生成一个 PDF，不合并；目录输入会转换其中全部 .docx。
+        </div>
+      </div>
+      <el-button
+        type="primary"
+        :loading="busy || running"
+        :disabled="inputs.length === 0"
+        @click="convert"
+      >
+        {{ busy ? "转换中..." : "开始转换" }}
+      </el-button>
+    </div>
+
+    <el-card v-if="result" shadow="never" class="form-card">
+      <template #header>结果</template>
+      <div class="summary muted-text">
+        生成 {{ result.converted.length }} 个，跳过
+        {{ result.skipped.length }} 个。
+      </div>
+      <ul class="input-list">
+        <li v-for="path in result.converted" :key="path">{{ path }}</li>
+      </ul>
+    </el-card>
+  </div>
+</template>
+
+<style scoped>
+.form-row-btns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.input-list {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  max-height: 220px;
+  overflow-y: auto;
+  font-size: var(--font-sm);
+  color: var(--muted);
+  word-break: break-all;
+}
+.input-list li {
+  line-height: 1.7;
+}
+.summary {
+  margin-top: 10px;
+}
+.empty {
+  margin-top: 10px;
+}
+</style>

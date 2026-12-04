@@ -4,6 +4,7 @@ Cross-platform Rust CLI for PDF and image conversion utilities.
 
 ## Features
 
+- `Word 转 PDF` (GUI, `/word/to-pdf`, CLI `dhlr word2pdf`): convert one `.docx`, several `.docx`, or every `.docx` in a directory. Each file gets its own PDF **in the same folder with the same name** (`report.docx` → `report.pdf`); nothing is merged. `--skip-existing` keeps existing PDFs untouched.
 - `PDF 页面编辑` (GUI, `/pdf/compose`) shows two PDFs side by side, lets you preview any page, insert single or multiple pages from either document into the result in any order, delete pages, and save a new PDF.
 - `print` opens the PDF print workspace: per-page thumbnails, page selection, full-page preview, and printing only the selected pages.
 - `p2i` converts a PDF into one grid PNG or per-page PNG files.
@@ -55,6 +56,7 @@ dhlr pdf --merge <input1.pdf> <input2.pdf> ... --output <merged.pdf>
 dhlr pdf --split <input.pdf> --output <output-dir> [--pages 1,2,3]
 dhlr image --merge <input...|directory> --output <merged.png>
 dhlr image --crop <input.png> --output <cropped.png> --type <rect|circle|ellipse> --x <n> --y <n> --w <n> --h <n>
+dhlr word2pdf <input.docx|directory>... [--page-size <a4|letter>] [--margin <mm>] [--skip-existing] [--pandoc <path>] [--browser <path>]
 dhlr md2docx <input.md> [--output <output.docx>] [--pandoc <path>]
 dhlr md2pdf <input...|directory> [--output <output.pdf>] [--pandoc <path>] [--browser <path>] [--page-size <a4|letter>] [--margin <mm>] [--css <file>] [--title <text>] [--keep-html <file>]
 dhlr add-path

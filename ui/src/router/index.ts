@@ -7,6 +7,7 @@ const PdfMerge = () => import("../views/PdfMerge.vue");
 const PdfSplit = () => import("../views/PdfSplit.vue");
 const PdfPrint = () => import("../views/PdfPrint.vue");
 const PdfCompose = () => import("../views/PdfCompose.vue");
+const Word2Pdf = () => import("../views/Word2Pdf.vue");
 const Image2Pdf = () => import("../views/Image2Pdf.vue");
 const ImageMerge = () => import("../views/ImageMerge.vue");
 const ImageCrop = () => import("../views/ImageCrop.vue");
@@ -75,6 +76,12 @@ export const routes = [
     name: "image-crop2",
     component: ImageCrop2,
     meta: { label: "图片剪裁二", group: "图片工具" },
+  },
+  {
+    path: "/word/to-pdf",
+    name: "word-to-pdf",
+    component: Word2Pdf,
+    meta: { label: "Word 转 PDF", group: "PDF 工具" },
   },
   {
     path: "/md/to-docx",

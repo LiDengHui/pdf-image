@@ -77,7 +77,7 @@ section.dhlr-input + section.dhlr-input { break-before: page; }
 "#;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum InputKind {
+pub(crate) enum InputKind {
     Markdown,
     Word,
     Image,
@@ -158,6 +158,22 @@ pub fn resolve_output(args: &Md2PdfArgs) -> Result<PathBuf> {
 
     let first = args.inputs.first().ok_or(AppError::InvalidMd2PdfInputs)?;
     Ok(default_pdf_output(first))
+}
+
+/// 单文档转换成 HTML 片段。`word2pdf` 复用同一套 pandoc 参数。
+pub(crate) fn convert_single_input_html(
+    pandoc: &Path,
+    input: &Path,
+    kind: InputKind,
+    work_dir: &Path,
+    index: usize,
+    output: &Path,
+) -> Result<()> {
+    let input = InputFile {
+        path: input.to_path_buf(),
+        kind,
+    };
+    convert_input(pandoc, &input, work_dir, index, output)
 }
 
 fn convert_input(
@@ -249,7 +265,7 @@ fn run_pandoc(
     Ok(())
 }
 
-fn print_to_pdf(browser: &Path, html: &Path, output: &Path, work_dir: &Path) -> Result<()> {
+pub(crate) fn print_to_pdf(browser: &Path, html: &Path, output: &Path, work_dir: &Path) -> Result<()> {
     let profile_dir = work_dir.join("browser-profile");
     fs::create_dir_all(&profile_dir)?;
     let staged = work_dir.join("output.pdf");
@@ -294,7 +310,7 @@ fn print_to_pdf(browser: &Path, html: &Path, output: &Path, work_dir: &Path) -> 
     Ok(())
 }
 
-fn build_document(
+pub(crate) fn build_document(
     title: &str,
     sections: &[String],
     page_size: Md2PdfPageSize,
@@ -331,7 +347,7 @@ fn build_document(
     html
 }
 
-fn extract_body(html: &str) -> String {
+pub(crate) fn extract_body(html: &str) -> String {
     let lowered = html.to_ascii_lowercase();
     let Some(body_start) = lowered.find("<body") else {
         return html.to_string();
