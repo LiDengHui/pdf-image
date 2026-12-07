@@ -131,7 +131,7 @@ Release output (under `src-tauri/target/release/`):
 - macOS: `dhlr-tauri`, plus `dhlr.app` and a `.dmg` installer under `src-tauri/target/release/bundle/dmg/`.
 - Linux: `dhlr-tauri`, plus available distribution bundles under `src-tauri/target/release/bundle/`.
 
-Pre-built installers for macOS (`.dmg`) and Windows (`.exe`) are published on the [Releases page](https://github.com/LiDengHui/pdf-image/releases). The installers are unsigned: on macOS, right-click the app → Open (or run `xattr -cr /Applications/dhlr.app`); on Windows, click "More info → Run anyway" if SmartScreen warns.
+Pre-built installers for macOS (Apple Silicon + Intel `.dmg`) and Windows (`.exe`) are published on the [Releases page](https://github.com/LiDengHui/pdf-image/releases). The installers are unsigned: on macOS, right-click the app → Open (or run `xattr -cr /Applications/dhlr.app`); on Windows, click "More info → Run anyway" if SmartScreen warns.
 
 The web frontend is compiled into the app. Pandoc is not bundled; install it separately or point the CLI to it with `PANDOC`/`--pandoc`.
 
