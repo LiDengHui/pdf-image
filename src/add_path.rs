@@ -1,6 +1,9 @@
 use crate::progress::ProgressSink;
 use crate::{AddPathArgs, AppError, Result};
 
+#[cfg(windows)]
+use std::path::Path;
+
 pub fn run_with_progress(_args: AddPathArgs, _progress: &dyn ProgressSink) -> Result<()> {
     #[cfg(windows)]
     {
