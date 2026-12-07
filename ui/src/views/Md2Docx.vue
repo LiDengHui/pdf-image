@@ -32,7 +32,7 @@ async function onPickOutputFile() {
   const defaultName = base.replace(/\.(md|markdown)$/i, "") + ".docx";
   const p = await invoke<string | null>("select_save_file", {
     filter: "docx",
-    default_name: defaultName,
+    defaultName: defaultName,
   });
   if (p) mdOutput.value = p;
 }
@@ -58,9 +58,9 @@ async function runConvert() {
 <template>
   <div>
     <FileDropZone
-      title="导入 Markdown 文件"
-      hint="拖入一个或多个 .md / .markdown 文件，或使用下方按钮选择。"
-      :chips="['多个 Markdown', '转换为 Word']"
+      title="导入 MD 文件"
+      hint="拖入一个或多个 .md 文件，或使用下方按钮选择。"
+      :chips="['多个 MD', '转换为 Word']"
       @drop="onMdDrop"
     />
 

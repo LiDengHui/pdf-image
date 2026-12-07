@@ -38,14 +38,12 @@ export function describeCommand(command: string, payload: any): string {
     case "image_crop":
       return p.input ? `图片裁剪 · ${baseName(p.input)}` : "图片裁剪";
     case "md2docx":
-      return p.input
-        ? `Markdown 转 Word · ${baseName(p.input)}`
-        : "Markdown 转 Word";
+      return p.input ? `MD 转 Word · ${baseName(p.input)}` : "MD 转 Word";
     case "md2pdf": {
       const n = count(p.inputs);
       return n > 1
-        ? `Markdown 转 PDF · ${n} 个输入`
-        : `Markdown 转 PDF · ${baseName(p.inputs?.[0])}`;
+        ? `MD 转 PDF · ${n} 个输入`
+        : `MD 转 PDF · ${baseName(p.inputs?.[0])}`;
     }
     case "word2pdf": {
       const n = count(p.inputs);

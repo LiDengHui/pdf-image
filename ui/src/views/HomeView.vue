@@ -88,13 +88,13 @@ const suggestions = computed(() => {
     out.push(
       {
         icon: EditPen,
-        label: "Markdown 转 PDF",
+        label: "MD 转 PDF",
         desc: "排版后输出 PDF",
         to: "/md/to-pdf",
       },
       {
         icon: EditPen,
-        label: "Markdown 转 Word",
+        label: "MD 转 Word",
         desc: "转成 docx 保留公式与图",
         to: "/md/to-docx",
       },

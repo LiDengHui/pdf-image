@@ -40,7 +40,8 @@ fn tauri_gui_source_has_non_windows_process_command_branches() {
     .expect("Tauri net_split source readable");
 
     assert!(lib.contains("#[cfg(not(windows))]"));
-    assert!(net.contains("#[cfg(not(windows))]"));
+    // net_split 已提供真实 macOS 实现分支（替代原先的非 Windows 桩）
+    assert!(net.contains("#[cfg(target_os = \"macos\")]"));
 }
 
 #[cfg(not(windows))]

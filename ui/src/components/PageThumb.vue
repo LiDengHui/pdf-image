@@ -7,6 +7,7 @@ const props = defineProps<{
   aspect: number;
   src: string;
   loading: boolean;
+  showLabel?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -42,12 +43,12 @@ function onDblClick() {
   >
     <div class="thumb-canvas" :style="style">
       <img v-if="src" :src="src" alt="" draggable="false" />
-      <div v-else class="thumb-placeholder">
-        <span>{{ loading ? "加载中…" : page }}</span>
+      <div v-else class="thumb-placeholder" :class="{ skeleton: loading }">
+        <span v-if="!loading">{{ page }}</span>
       </div>
       <div v-if="hovered && src" class="thumb-hint">双击查看大图</div>
     </div>
-    <div class="thumb-label">{{ page }}</div>
+    <div v-if="showLabel !== false" class="thumb-label">{{ page }}</div>
   </div>
 </template>
 
@@ -88,6 +89,31 @@ function onDblClick() {
 .thumb-placeholder {
   color: var(--muted);
   font-size: var(--font-sm);
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.thumb-placeholder.skeleton {
+  background: linear-gradient(
+    100deg,
+    var(--surface-subtle) 20%,
+    var(--canvas) 40%,
+    var(--surface-subtle) 60%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thumb-placeholder.skeleton {
+    animation: none;
+  }
 }
 .thumb-hint {
   position: absolute;

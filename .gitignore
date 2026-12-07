@@ -6,3 +6,5 @@ src-tauri/gen/
 output/
 D:/
 .DS_Store
+test-results/
+playwright-report/

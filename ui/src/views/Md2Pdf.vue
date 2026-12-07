@@ -40,7 +40,7 @@ async function pickSave() {
   const defaultName = base.replace(/\.[^.]+$/, "") + ".pdf";
   const path = await invoke<string | null>("select_save_file", {
     filter: "pdf",
-    default_name: defaultName,
+    defaultName: defaultName,
   });
   if (path) output.value = path;
 }
@@ -50,7 +50,7 @@ function onDrop(files: string[]) {
   inputs.value = [...inputs.value, ...supported];
 }
 
-// 所有输入合并为一个 PDF：Markdown 引用的图片、Word 内的图片都会内嵌进来
+// 所有输入合并为一个 PDF：MD 引用的图片、Word 内的图片都会内嵌进来
 // 输出留空时由后端推导：第一个输入所在目录 + 同名 .pdf
 function run() {
   runCommand("md2pdf", {
@@ -66,9 +66,9 @@ function run() {
   <div>
     <FileDropZone
       :compact="inputs.length > 0"
-      title="导入 Markdown / Word / 图片"
+      title="导入 MD / Word / 图片"
       hint="拖入 .md、.docx 或图片，也可以拖入一个目录。当前列表顺序就是 PDF 中的先后顺序。"
-      :chips="['Markdown', 'Word', '图片', '合并为一个 PDF']"
+      :chips="['MD', 'Word', '图片', '合并为一个 PDF']"
       @drop="onDrop"
     />
 

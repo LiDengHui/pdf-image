@@ -1,0 +1,238 @@
+<script setup lang="ts">
+import { ref } from "vue";
+import { convertFileSrc } from "@tauri-apps/api/core";
+import { ZoomIn, ZoomOut } from "@element-plus/icons-vue";
+import type { PreviewItem } from "../utils/useOperationPreview";
+
+defineProps<{
+  items: PreviewItem[];
+  loading?: boolean;
+  title?: string;
+}>();
+
+const emit = defineEmits<{
+  refresh: [];
+}>();
+
+const inTauri = "__TAURI_INTERNALS__" in window;
+const previewVisible = ref(false);
+const activeIndex = ref(0);
+const zoom = ref(1);
+
+function asset(path: string) {
+  return inTauri ? convertFileSrc(path) : "";
+}
+
+function openAt(index: number) {
+  activeIndex.value = index;
+  zoom.value = 1;
+  previewVisible.value = true;
+}
+
+function step(delta: number) {
+  const next = activeIndex.value + delta;
+  if (next >= 0 && next < items.length) {
+    activeIndex.value = next;
+    zoom.value = 1;
+  }
+}
+
+function onZoom(delta: number) {
+  zoom.value = Math.min(
+    4,
+    Math.max(0.5, Number((zoom.value + delta).toFixed(2))),
+  );
+}
+</script>
+
+<template>
+  <el-card v-if="items.length || loading" shadow="never" class="preview-card">
+    <template #header>
+      <div class="preview-head">
+        <span>{{ title || "结果预览" }}</span>
+        <span class="muted-text preview-count">{{ items.length }} 项</span>
+        <el-button
+          text
+          size="small"
+          :loading="loading"
+          @click="emit('refresh')"
+        >
+          刷新预览
+        </el-button>
+      </div>
+    </template>
+
+    <div v-if="loading && !items.length" class="preview-empty muted-text">
+      正在生成预览…
+    </div>
+    <div v-else class="preview-grid">
+      <button
+        v-for="(item, index) in items"
+        :key="item.path"
+        class="preview-tile"
+        :title="item.label"
+        @click="openAt(index)"
+      >
+        <div class="preview-thumb">
+          <img :src="asset(item.path)" :alt="item.label" />
+          <span class="preview-page">{{ index + 1 }}</span>
+        </div>
+        <span class="preview-label">{{ item.label }}</span>
+      </button>
+    </div>
+  </el-card>
+
+  <el-dialog
+    v-model="previewVisible"
+    fullscreen
+    :show-close="false"
+    class="preview-dialog"
+  >
+    <template #header>
+      <div class="dialog-head">
+        <span>{{ items[activeIndex]?.label }}</span>
+        <div class="dialog-tools">
+          <el-button
+            text
+            :icon="ZoomOut"
+            :disabled="zoom <= 0.5"
+            @click="onZoom(-0.25)"
+          />
+          <span class="muted-text">{{ Math.round(zoom * 100) }}%</span>
+          <el-button
+            text
+            :icon="ZoomIn"
+            :disabled="zoom >= 4"
+            @click="onZoom(0.25)"
+          />
+          <el-button text @click="step(-1)" :disabled="activeIndex === 0"
+            >上一页</el-button
+          >
+          <el-button
+            text
+            @click="step(1)"
+            :disabled="activeIndex === items.length - 1"
+            >下一页</el-button
+          >
+          <el-button text @click="previewVisible = false">关闭</el-button>
+        </div>
+      </div>
+    </template>
+    <div class="dialog-canvas">
+      <img
+        v-if="items[activeIndex]"
+        :src="asset(items[activeIndex].path)"
+        :alt="items[activeIndex].label"
+        :style="{ transform: `scale(${zoom})` }"
+      />
+    </div>
+  </el-dialog>
+</template>
+
+<style scoped>
+.preview-card {
+  margin-bottom: 12px;
+}
+.preview-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+.preview-count {
+  margin-left: auto;
+  font-size: var(--font-xs);
+  font-weight: 400;
+}
+.preview-empty {
+  padding: 24px;
+  text-align: center;
+}
+.preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+  max-height: 340px;
+  overflow-y: auto;
+}
+.preview-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--canvas);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.12s ease;
+}
+.preview-tile:hover {
+  border-color: var(--accent);
+}
+.preview-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  background: #fff;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.preview-thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.preview-page {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--font-xs);
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+  border-radius: 999px;
+}
+.preview-label {
+  font-size: var(--font-xs);
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dialog-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-xs);
+}
+.dialog-canvas {
+  width: 100%;
+  height: calc(100vh - 120px);
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-subtle);
+}
+.dialog-canvas img {
+  max-width: 90%;
+  max-height: 90%;
+  object-fit: contain;
+  transition: transform 0.15s ease;
+}
+</style>

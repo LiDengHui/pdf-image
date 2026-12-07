@@ -93,6 +93,21 @@ function pushLog(message: string) {
   if (task) taskLog(task, message);
 }
 
+/** 供视图上报临时状态提示（如文件选择失败）。 */
+function setStatus(
+  tone: "success" | "warning" | "error" | "info",
+  title: string,
+  detail: string,
+) {
+  ElNotification({
+    title,
+    message: detail,
+    type: tone,
+    duration: 5000,
+    position: "bottom-right",
+  });
+}
+
 // 仅在 Tauri 桌面环境中监听事件；浏览器预览时跳过，避免控制台报错
 if ("__TAURI_INTERNALS__" in window) {
   listen<ProgressPayload>("progress", (event) => applyProgress(event.payload));
@@ -113,6 +128,7 @@ provide("runCommand", runCommand);
 provide("running", running);
 provide("pushLog", pushLog);
 provide("tasks", tasks);
+provide("setStatus", setStatus);
 
 onMounted(() => {
   // 任务改为队列后不再阻止切页，守卫只作为占位保持兼容

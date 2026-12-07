@@ -15,9 +15,12 @@
     "dev": "vp dev",
     "build": "tauri build",
     "check": "vp check",
-    "preview": "vp preview"
+    "preview": "vp preview",
+    "e2e": "playwright test",
+    "e2e:ui": "playwright test --ui"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tauri-apps/cli": "^2.12.4",
     "typescript": "^6.0.0",
     "vite-plus": "^1.4.0"

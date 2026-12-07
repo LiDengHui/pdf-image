@@ -152,11 +152,16 @@ async function drain() {
         if (typeof result === "string" && result) next.output = result;
         taskLog(next, "执行完成");
       } catch (error: any) {
-        const message =
-          typeof error === "string" ? error : error?.message || String(error);
-        next.status = "error";
-        next.error = message;
-        taskLog(next, `执行失败：${message}`);
+        if (signal.cancelled) {
+          next.status = "cancelled";
+          taskLog(next, "已取消");
+        } else {
+          const message =
+            typeof error === "string" ? error : error?.message || String(error);
+          next.status = "error";
+          next.error = message;
+          taskLog(next, `执行失败：${message}`);
+        }
       } finally {
         next.finishedAt = Date.now();
         trimFinished();

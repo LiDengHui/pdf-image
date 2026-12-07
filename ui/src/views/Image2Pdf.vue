@@ -34,7 +34,7 @@ async function pickSave() {
   const defaultName = base.replace(/\.[^.]+$/, "") + ".pdf";
   const path = await invoke<string | null>("select_save_file", {
     filter: "pdf",
-    default_name: defaultName,
+    defaultName: defaultName,
   });
   if (path) output.value = path;
 }

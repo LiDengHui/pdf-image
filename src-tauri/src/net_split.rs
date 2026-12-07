@@ -1,9 +1,9 @@
-//! Windows 双网卡分流配置模块。
+//! 双网卡分流配置模块（Windows / macOS）。
 //!
-//! 目标：默认流量走有线网卡，100.64.0.0/16 走 WiFi 网卡。
-//! 网络信息一律通过 PowerShell 读取、输出 ConvertTo-Json，由 serde_json
-//! 结构化解析（退出码 + 输出判定成败，不猜）；改动类操作打包成临时脚本，
-//! 非管理员时通过 UAC 提权执行，结果经 JSON 文件回传。
+//! 目标：默认流量走有线网卡，指定网段（如 100.64.0.0/16）走 WiFi 网卡。
+//! Windows：网络信息通过 PowerShell 读取（ConvertTo-Json），改动经 UAC 提权执行。
+//! macOS：用 networksetup/ifconfig/netstat/route 采集与改动，经 osascript 管理员授权执行。
+//! 两边都把采集结果归一成同一 JSON schema，由 serde_json 结构化解析（parse_snapshot）。
 
 use serde::{Deserialize, Serialize};
 use std::io::Write;
@@ -11,8 +11,11 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 
+#[cfg(windows)]
 pub const WIRED_METRIC: u32 = 10;
+#[cfg(windows)]
 pub const WIFI_METRIC: u32 = 50;
+#[cfg(windows)]
 pub const SPLIT_ROUTE_METRIC: u32 = 1;
 
 // ---------- 对外数据结构 ----------
@@ -84,6 +87,9 @@ pub struct ApplySnapshot {
     #[serde(default)]
     pub default_route_metrics: Vec<(u32, i64)>,
     pub routes: Vec<AddedRoute>,
+    /// macOS：应用前的网络服务顺序（还原时恢复；Windows 恒为 None）
+    #[serde(default)]
+    pub service_order: Option<Vec<String>>,
 }
 
 /// 应用状态：选中的网卡 + 当前生效的规则 + 应用前快照（用于精确回滚），持久化到 app data dir
@@ -430,9 +436,14 @@ fn read_net() -> Result<ParsedNet, String> {
     parse_snapshot(&run_readonly(READ_SCRIPT)?)
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 fn read_net() -> Result<ParsedNet, String> {
-    Err("网络分流配置目前仅支持 Windows".into())
+    macos::read_net()
+}
+
+#[cfg(all(not(windows), not(target_os = "macos")))]
+fn read_net() -> Result<ParsedNet, String> {
+    Err("网络分流配置目前仅支持 Windows 与 macOS".into())
 }
 
 struct ScriptOutcome {
@@ -504,12 +515,17 @@ __BODY__
     })
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+fn run_action_script(body: &str) -> Result<ScriptOutcome, String> {
+    macos::run_action_script(body)
+}
+
+#[cfg(all(not(windows), not(target_os = "macos")))]
 fn run_action_script(_body: &str) -> Result<ScriptOutcome, String> {
     Ok(ScriptOutcome {
         ok: false,
         data: None,
-        error: Some("网络分流配置目前仅支持 Windows".into()),
+        error: Some("网络分流配置目前仅支持 Windows 与 macOS".into()),
     })
 }
 
@@ -519,6 +535,20 @@ fn truncate(s: &str, max: usize) -> String {
     } else {
         format!("{}…(截断)", s.chars().take(max).collect::<String>())
     }
+}
+
+/// 一条分流规则计划出的出口网卡与网关（apply 时由共享逻辑算出，脚本生成用）
+#[derive(Clone)]
+struct PlannedRoute {
+    rule: SplitRule,
+    if_index: u32,
+    gateway: String,
+}
+
+/// 平台改动脚本 + 供审计展示的人类可读命令列表
+struct ActionScript {
+    body: String,
+    commands: Vec<String>,
 }
 
 // ---------- 持久化 ----------
@@ -582,6 +612,7 @@ fn read_audit(app: &AppHandle) -> Result<Vec<AuditEntry>, String> {
 
 // ---------- 快照/脚本构造 ----------
 
+#[cfg(windows)]
 fn route_snapshot_body(var: &str) -> String {
     format!(
         "${var} = (Get-NetRoute -AddressFamily IPv4 -ErrorAction SilentlyContinue | Select-Object DestinationPrefix, InterfaceIndex, NextHop, RouteMetric, InterfaceMetric | ConvertTo-Json -Depth 3 -Compress)"
@@ -598,6 +629,116 @@ fn audit_entry(op: &str, ok: bool, commands: Vec<String>, error: Option<String>,
         before: truncate(&before, 4000),
         after: truncate(&after, 4000),
     }
+}
+
+// ---------- 平台改动脚本生成 ----------
+
+#[cfg(windows)]
+fn build_apply_script(wired: &NetAdapterInfo, wifi: &NetAdapterInfo, planned: &[PlannedRoute]) -> ActionScript {
+    let mut commands = vec![
+        format!("Set-NetIPInterface -InterfaceIndex {} -AddressFamily IPv4 -AutomaticMetric Disabled -InterfaceMetric {WIRED_METRIC}", wired.if_index),
+        format!("Set-NetIPInterface -InterfaceIndex {} -AddressFamily IPv4 -AutomaticMetric Disabled -InterfaceMetric {WIFI_METRIC}", wifi.if_index),
+        format!("Set-NetRoute -DestinationPrefix 0.0.0.0/0 -InterfaceIndex {} -RouteMetric 0（使默认路由有效跃点 = InterfaceMetric）", wired.if_index),
+        format!("Set-NetRoute -DestinationPrefix 0.0.0.0/0 -InterfaceIndex {} -RouteMetric 0", wifi.if_index),
+    ];
+    // 幂等：先清掉每条规则对应网卡上的同前缀旧路由，再重新添加
+    let mut body = String::new();
+    body.push_str(&route_snapshot_body("before"));
+    body.push('\n');
+    body.push_str(&format!(
+        "Set-NetIPInterface -InterfaceIndex {} -AddressFamily IPv4 -AutomaticMetric Disabled -InterfaceMetric {WIRED_METRIC} -ErrorAction Stop\nSet-NetIPInterface -InterfaceIndex {} -AddressFamily IPv4 -AutomaticMetric Disabled -InterfaceMetric {WIFI_METRIC} -ErrorAction Stop\nGet-NetRoute -DestinationPrefix '0.0.0.0/0' -InterfaceIndex {} -ErrorAction SilentlyContinue | Set-NetRoute -RouteMetric 0 -ErrorAction Stop\nGet-NetRoute -DestinationPrefix '0.0.0.0/0' -InterfaceIndex {} -ErrorAction SilentlyContinue | Set-NetRoute -RouteMetric 0 -ErrorAction Stop\n",
+        wired.if_index, wifi.if_index, wired.if_index, wifi.if_index
+    ));
+    for p in planned {
+        body.push_str(&format!(
+            "Get-NetRoute -DestinationPrefix '{}' -InterfaceIndex {} -ErrorAction SilentlyContinue | Remove-NetRoute -Confirm:$false -ErrorAction SilentlyContinue\n",
+            p.rule.prefix.replace('\'', "''"),
+            p.if_index
+        ));
+        commands.push(format!(
+            "Remove-NetRoute -DestinationPrefix {} -InterfaceIndex {}（如已存在本功能旧路由）",
+            p.rule.prefix, p.if_index
+        ));
+    }
+    for p in planned {
+        body.push_str(&format!(
+            "New-NetRoute -DestinationPrefix '{}' -InterfaceIndex {} -NextHop '{}' -RouteMetric {SPLIT_ROUTE_METRIC} -ErrorAction Stop\n",
+            p.rule.prefix.replace('\'', "''"),
+            p.if_index,
+            p.gateway.replace('\'', "''")
+        ));
+        commands.push(format!(
+            "New-NetRoute -DestinationPrefix {} -InterfaceIndex {} -NextHop {} -RouteMetric {SPLIT_ROUTE_METRIC}（默认写入活动+持久化路由表）",
+            p.rule.prefix, p.if_index, p.gateway
+        ));
+    }
+    body.push_str(&route_snapshot_body("after"));
+    body.push_str("\n$data = @{ before = $before; after = $after }");
+    ActionScript { body, commands }
+}
+
+#[cfg(windows)]
+fn build_restore_script(snapshot: &ApplySnapshot) -> ActionScript {
+    let mut body = String::new();
+    let mut commands = Vec::new();
+    body.push_str(&route_snapshot_body("before"));
+    body.push('\n');
+    for route in &snapshot.routes {
+        body.push_str(&format!(
+            "Get-NetRoute -DestinationPrefix '{}' -InterfaceIndex {} -ErrorAction SilentlyContinue | Remove-NetRoute -Confirm:$false -ErrorAction SilentlyContinue\n",
+            route.prefix.replace('\'', "''"),
+            route.if_index
+        ));
+        commands.push(format!(
+            "Remove-NetRoute -DestinationPrefix {} -InterfaceIndex {}",
+            route.prefix, route.if_index
+        ));
+    }
+    for iface in &snapshot.interfaces {
+        let line = if iface.automatic_metric {
+            format!(
+                "Set-NetIPInterface -InterfaceIndex {} -AddressFamily IPv4 -AutomaticMetric Enabled -ErrorAction SilentlyContinue",
+                iface.if_index
+            )
+        } else {
+            format!(
+                "Set-NetIPInterface -InterfaceIndex {} -AddressFamily IPv4 -AutomaticMetric Disabled -InterfaceMetric {} -ErrorAction SilentlyContinue",
+                iface.if_index, iface.interface_metric
+            )
+        };
+        body.push_str(&line);
+        body.push('\n');
+    }
+    for (idx, metric) in &snapshot.default_route_metrics {
+        body.push_str(&format!(
+            "Get-NetRoute -DestinationPrefix '0.0.0.0/0' -InterfaceIndex {} -ErrorAction SilentlyContinue | Set-NetRoute -RouteMetric {} -ErrorAction SilentlyContinue\n",
+            idx, metric
+        ));
+    }
+    commands.push(format!(
+        "Set-NetRoute（恢复默认路由 RouteMetric，共 {} 条）+ Set-NetIPInterface（恢复跃点，{} 块网卡）",
+        snapshot.default_route_metrics.len(),
+        snapshot.interfaces.len()
+    ));
+    body.push_str(&route_snapshot_body("after"));
+    body.push_str("\n$data = @{ before = $before; after = $after }");
+    ActionScript { body, commands }
+}
+
+#[cfg(windows)]
+fn build_static_ip_script(payload: &StaticIpPayload) -> Result<ActionScript, String> {
+    let commands = vec![format!(
+        "New-NetIPAddress -InterfaceIndex {} -IPAddress {} -PrefixLength {} -DefaultGateway {}",
+        payload.if_index, payload.ip, payload.prefix_len, payload.gateway
+    )];
+    let body = format!(
+        "Get-NetIPAddress -InterfaceIndex {i} -AddressFamily IPv4 -ErrorAction SilentlyContinue | Remove-NetIPAddress -Confirm:$false -ErrorAction SilentlyContinue\nGet-NetRoute -DestinationPrefix '0.0.0.0/0' -InterfaceIndex {i} -ErrorAction SilentlyContinue | Where-Object {{ $_.NextHop -ne '{gw}' }} | Remove-NetRoute -Confirm:$false -ErrorAction SilentlyContinue\nNew-NetIPAddress -InterfaceIndex {i} -IPAddress '{ip}' -PrefixLength {p} -DefaultGateway '{gw}' -ErrorAction Stop\n$data = @{{ message = 'ok' }}",
+        i = payload.if_index,
+        ip = payload.ip.replace('\'', "''"),
+        p = payload.prefix_len,
+        gw = payload.gateway.replace('\'', "''"),
+    );
+    Ok(ActionScript { body, commands })
 }
 
 // ---------- Tauri 命令 ----------
@@ -682,11 +823,6 @@ pub async fn net_split_apply(
     }
 
     // 每条规则解析出口网卡与网关（运行时从本机读取）
-    struct PlannedRoute {
-        rule: SplitRule,
-        if_index: u32,
-        gateway: String,
-    }
     let mut planned: Vec<PlannedRoute> = Vec::with_capacity(rules.len());
     for rule in &rules {
         let (adapter, label) = if rule.outlet == "wired" {
@@ -708,7 +844,7 @@ pub async fn net_split_apply(
     }
 
     // 应用前快照：两块网卡的跃点配置 + 默认路由 RouteMetric + 全部规则路由 + 路由表
-    let snapshot = ApplySnapshot {
+    let mut snapshot = ApplySnapshot {
         interfaces: vec![
             IfaceSnapshot {
                 if_index: wired.if_index,
@@ -734,47 +870,16 @@ pub async fn net_split_apply(
                 if_index: p.if_index,
             })
             .collect(),
+        service_order: None,
     };
+    #[cfg(target_os = "macos")]
+    {
+        snapshot.service_order = macos::current_service_order();
+    }
 
-    let mut commands = vec![
-        format!("Set-NetIPInterface -InterfaceIndex {} -AddressFamily IPv4 -AutomaticMetric Disabled -InterfaceMetric {WIRED_METRIC}", wired.if_index),
-        format!("Set-NetIPInterface -InterfaceIndex {} -AddressFamily IPv4 -AutomaticMetric Disabled -InterfaceMetric {WIFI_METRIC}", wifi.if_index),
-        format!("Set-NetRoute -DestinationPrefix 0.0.0.0/0 -InterfaceIndex {} -RouteMetric 0（使默认路由有效跃点 = InterfaceMetric）", wired.if_index),
-        format!("Set-NetRoute -DestinationPrefix 0.0.0.0/0 -InterfaceIndex {} -RouteMetric 0", wifi.if_index),
-    ];
-    // 幂等：先清掉每条规则对应网卡上的同前缀旧路由，再重新添加
-    let mut body = String::new();
-    body.push_str(&route_snapshot_body("before"));
-    body.push('\n');
-    body.push_str(&format!(
-        "Set-NetIPInterface -InterfaceIndex {} -AddressFamily IPv4 -AutomaticMetric Disabled -InterfaceMetric {WIRED_METRIC} -ErrorAction Stop\nSet-NetIPInterface -InterfaceIndex {} -AddressFamily IPv4 -AutomaticMetric Disabled -InterfaceMetric {WIFI_METRIC} -ErrorAction Stop\nGet-NetRoute -DestinationPrefix '0.0.0.0/0' -InterfaceIndex {} -ErrorAction SilentlyContinue | Set-NetRoute -RouteMetric 0 -ErrorAction Stop\nGet-NetRoute -DestinationPrefix '0.0.0.0/0' -InterfaceIndex {} -ErrorAction SilentlyContinue | Set-NetRoute -RouteMetric 0 -ErrorAction Stop\n",
-        wired.if_index, wifi.if_index, wired.if_index, wifi.if_index
-    ));
-    for p in &planned {
-        body.push_str(&format!(
-            "Get-NetRoute -DestinationPrefix '{}' -InterfaceIndex {} -ErrorAction SilentlyContinue | Remove-NetRoute -Confirm:$false -ErrorAction SilentlyContinue\n",
-            p.rule.prefix.replace('\'', "''"),
-            p.if_index
-        ));
-        commands.push(format!(
-            "Remove-NetRoute -DestinationPrefix {} -InterfaceIndex {}（如已存在本功能旧路由）",
-            p.rule.prefix, p.if_index
-        ));
-    }
-    for p in &planned {
-        body.push_str(&format!(
-            "New-NetRoute -DestinationPrefix '{}' -InterfaceIndex {} -NextHop '{}' -RouteMetric {SPLIT_ROUTE_METRIC} -ErrorAction Stop\n",
-            p.rule.prefix.replace('\'', "''"),
-            p.if_index,
-            p.gateway.replace('\'', "''")
-        ));
-        commands.push(format!(
-            "New-NetRoute -DestinationPrefix {} -InterfaceIndex {} -NextHop {} -RouteMetric {SPLIT_ROUTE_METRIC}（默认写入活动+持久化路由表）",
-            p.rule.prefix, p.if_index, p.gateway
-        ));
-    }
-    body.push_str(&route_snapshot_body("after"));
-    body.push_str("\n$data = @{ before = $before; after = $after }");
+    let script = build_apply_script(&wired, &wifi, &planned);
+    let body = script.body;
+    let commands = script.commands;
 
     let outcome = run_action_script(&body)?;
     let before = outcome
@@ -841,49 +946,9 @@ pub async fn net_split_restore(
     }
     .ok_or("没有找到应用记录，无法精确还原。如有需要请手动检查路由表与网卡跃点。")?;
 
-    let mut body = String::new();
-    let mut commands = Vec::new();
-    body.push_str(&route_snapshot_body("before"));
-    body.push('\n');
-    for route in &snapshot.routes {
-        body.push_str(&format!(
-            "Get-NetRoute -DestinationPrefix '{}' -InterfaceIndex {} -ErrorAction SilentlyContinue | Remove-NetRoute -Confirm:$false -ErrorAction SilentlyContinue\n",
-            route.prefix.replace('\'', "''"),
-            route.if_index
-        ));
-        commands.push(format!(
-            "Remove-NetRoute -DestinationPrefix {} -InterfaceIndex {}",
-            route.prefix, route.if_index
-        ));
-    }
-    for iface in &snapshot.interfaces {
-        let line = if iface.automatic_metric {
-            format!(
-                "Set-NetIPInterface -InterfaceIndex {} -AddressFamily IPv4 -AutomaticMetric Enabled -ErrorAction SilentlyContinue",
-                iface.if_index
-            )
-        } else {
-            format!(
-                "Set-NetIPInterface -InterfaceIndex {} -AddressFamily IPv4 -AutomaticMetric Disabled -InterfaceMetric {} -ErrorAction SilentlyContinue",
-                iface.if_index, iface.interface_metric
-            )
-        };
-        body.push_str(&line);
-        body.push('\n');
-    }
-    for (idx, metric) in &snapshot.default_route_metrics {
-        body.push_str(&format!(
-            "Get-NetRoute -DestinationPrefix '0.0.0.0/0' -InterfaceIndex {} -ErrorAction SilentlyContinue | Set-NetRoute -RouteMetric {} -ErrorAction SilentlyContinue\n",
-            idx, metric
-        ));
-    }
-    commands.push(format!(
-        "Set-NetRoute（恢复默认路由 RouteMetric，共 {} 条）+ Set-NetIPInterface（恢复跃点，{} 块网卡）",
-        snapshot.default_route_metrics.len(),
-        snapshot.interfaces.len()
-    ));
-    body.push_str(&route_snapshot_body("after"));
-    body.push_str("\n$data = @{ before = $before; after = $after }");
+    let script = build_restore_script(&snapshot)?;
+    let body = script.body;
+    let commands = script.commands;
 
     let outcome = run_action_script(&body)?;
     let before = outcome
@@ -937,17 +1002,9 @@ pub async fn net_split_set_static_ip(
         return Err("网关不能是 0.0.0.0".into());
     }
 
-    let commands = vec![format!(
-        "New-NetIPAddress -InterfaceIndex {} -IPAddress {} -PrefixLength {} -DefaultGateway {}",
-        payload.if_index, payload.ip, payload.prefix_len, payload.gateway
-    )];
-    let body = format!(
-        "Get-NetIPAddress -InterfaceIndex {i} -AddressFamily IPv4 -ErrorAction SilentlyContinue | Remove-NetIPAddress -Confirm:$false -ErrorAction SilentlyContinue\nGet-NetRoute -DestinationPrefix '0.0.0.0/0' -InterfaceIndex {i} -ErrorAction SilentlyContinue | Where-Object {{ $_.NextHop -ne '{gw}' }} | Remove-NetRoute -Confirm:$false -ErrorAction SilentlyContinue\nNew-NetIPAddress -InterfaceIndex {i} -IPAddress '{ip}' -PrefixLength {p} -DefaultGateway '{gw}' -ErrorAction Stop\n$data = @{{ message = 'ok' }}",
-        i = payload.if_index,
-        ip = payload.ip.replace('\'', "''"),
-        p = payload.prefix_len,
-        gw = payload.gateway.replace('\'', "''"),
-    );
+    let script = build_static_ip_script(&payload)?;
+    let body = script.body;
+    let commands = script.commands;
 
     let outcome = run_action_script(&body)?;
     if !outcome.ok {
@@ -965,6 +1022,417 @@ pub async fn net_split_set_static_ip(
 #[tauri::command]
 pub async fn net_split_audit(app: AppHandle) -> Result<Vec<AuditEntry>, String> {
     read_audit(&app)
+}
+
+// ---------- macOS 实现 ----------
+
+#[cfg(target_os = "macos")]
+mod macos {
+    use super::*;
+
+    fn run(program: &str, args: &[&str]) -> Result<String, String> {
+        let output = std::process::Command::new(program)
+            .args(args)
+            .output()
+            .map_err(|e| format!("运行 {program} 失败: {e}"))?;
+        if !output.status.success() {
+            return Err(format!(
+                "{program} 退出码异常: {}",
+                output.status
+            ));
+        }
+        Ok(String::from_utf8_lossy(&output.stdout).to_string())
+    }
+
+    /// 设备名 → 稳定 if_index（FNV-1a；同一台机器上恒定，用于持久化与回滚匹配）
+    pub(super) fn device_if_index(name: &str) -> u32 {
+        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+        for b in name.as_bytes() {
+            hash ^= u64::from(*b);
+            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        (hash & 0x7fff_ffff) as u32
+    }
+
+    /// networksetup -listallhardwareports 输出 → [(硬件端口名, 设备名)]
+    pub(super) fn parse_hardware_ports(text: &str) -> Vec<(String, String)> {
+        let mut out = Vec::new();
+        let mut port: Option<String> = None;
+        for line in text.lines() {
+            let line = line.trim();
+            if let Some(v) = line.strip_prefix("Hardware Port:") {
+                port = Some(v.trim().to_string());
+            } else if let Some(v) = line.strip_prefix("Device:") {
+                if let Some(p) = port.take() {
+                    out.push((p, v.trim().to_string()));
+                }
+            }
+        }
+        out
+    }
+
+    /// 0xffffff00 → 24
+    pub(super) fn netmask_to_prefix(hex: &str) -> Option<u8> {
+        let v = u32::from_str_radix(hex.trim_start_matches("0x"), 16).ok()?;
+        Some(v.count_ones() as u8)
+    }
+
+    /// ifconfig 单网卡输出 → (ip, prefix)
+    pub(super) fn parse_ifconfig_inet(text: &str) -> Option<(String, u8)> {
+        for line in text.lines() {
+            let t = line.trim();
+            if let Some(rest) = t.strip_prefix("inet ") {
+                let mut it = rest.split_whitespace();
+                let ip = it.next()?.to_string();
+                let prefix = it
+                    .find(|w| w.starts_with("netmask"))
+                    .and_then(|_| t.split("netmask").nth(1))
+                    .map(|s| s.split_whitespace().next().unwrap_or(""))
+                    .and_then(netmask_to_prefix)?;
+                if !ip.starts_with("127.") {
+                    return Some((ip, prefix));
+                }
+            }
+        }
+        None
+    }
+
+    /// route -n get default 输出 → 主默认网卡设备名
+    pub(super) fn parse_route_get_default(text: &str) -> Option<String> {
+        for line in text.lines() {
+            let t = line.trim();
+            if let Some(v) = t.strip_prefix("interface:") {
+                return Some(v.trim().to_string());
+            }
+        }
+        None
+    }
+
+    /// netstat -rn -f inet 输出 → (默认路由[(设备,网关,顺序)], 其他路由[(前缀,设备,网关)])
+    pub(super) fn parse_netstat(text: &str) -> (Vec<(String, String, u32)>, Vec<(String, String, String)>) {
+        let mut defaults = Vec::new();
+        let mut others = Vec::new();
+        let mut default_order = 0u32;
+        for line in text.lines() {
+            let cols: Vec<&str> = line.split_whitespace().collect();
+            if cols.len() < 4 {
+                continue;
+            }
+            let dest = cols[0];
+            let gateway = cols[1].to_string();
+            let device = cols[3].to_string();
+            if dest == "default" {
+                defaults.push((device, gateway, default_order));
+                default_order += 1;
+            } else if dest.contains('/') || dest.parse::<u32>().is_ok() {
+                others.push((dest.to_string(), device, gateway));
+            }
+        }
+        (defaults, others)
+    }
+
+    /// networksetup -listallnetworkservices 输出 → 服务名列表（去掉禁用标记 * 与说明行）
+    pub(super) fn parse_service_order(text: &str) -> Vec<String> {
+        text.lines()
+            .skip(1) // "An asterisk (*) denotes..."
+            .map(|l| l.trim().trim_start_matches('*').trim().to_string())
+            .filter(|l| !l.is_empty())
+            .collect()
+    }
+
+    pub(super) fn port_if_type(port: &str) -> i64 {
+        if port.contains("Wi-Fi") || port.contains("AirPort") {
+            71
+        } else if port.contains("Ethernet") || port.contains("LAN") {
+            6
+        } else {
+            0
+        }
+    }
+
+    pub fn current_service_order() -> Option<Vec<String>> {
+        let out = run("networksetup", &["-listallnetworkservices"]).ok()?;
+        let list = parse_service_order(&out);
+        if list.is_empty() { None } else { Some(list) }
+    }
+
+    /// 读取网卡/路由：macOS 用 networksetup/ifconfig/netstat/route 采集，
+    /// 组装成与 Windows 相同的 JSON schema，复用 parse_snapshot 结构化解析。
+    pub fn read_net() -> Result<ParsedNet, String> {
+        let ports_out = run("networksetup", &["-listallhardwareports"])
+            .map_err(|e| format!("读取硬件端口失败: {e}"))?;
+        let netstat_out = run("netstat", &["-rn", "-f", "inet"])
+            .map_err(|e| format!("读取路由表失败: {e}"))?;
+        let primary = run("route", &["-n", "get", "default"])
+            .ok()
+            .and_then(|o| parse_route_get_default(&o));
+
+        let ports = parse_hardware_ports(&ports_out);
+        let (defaults, others) = parse_netstat(&netstat_out);
+
+        let mut adapters = Vec::new();
+        let mut addrs = Vec::new();
+        let mut gateways = Vec::new();
+        let mut ifaces = Vec::new();
+        for (port, device) in &ports {
+            let idx = device_if_index(device);
+            let ifconfig = run("ifconfig", &[device.as_str()]).unwrap_or_default();
+            let Some((ip, prefix)) = parse_ifconfig_inet(&ifconfig) else {
+                continue; // 未配置 IPv4 的网卡不参与分流
+            };
+            if ip.starts_with("169.254.") {
+                continue;
+            }
+            adapters.push(serde_json::json!({
+                "ifIndex": idx,
+                "name": device,
+                "alias": port,
+                "ifType": port_if_type(port),
+            }));
+            addrs.push(serde_json::json!({ "ifIndex": idx, "ip": ip, "prefix": prefix }));
+            ifaces.push(serde_json::json!({ "ifIndex": idx, "metric": 0, "auto": true }));
+        }
+
+        for (device, gw, order) in &defaults {
+            let idx = device_if_index(device);
+            // 主默认网卡（route get default 所指）给最低 routeMetric，保证状态校验准确
+            let metric = if Some(device) == primary.as_ref() { -100i64 } else { i64::from(*order) };
+            gateways.push(serde_json::json!({
+                "ifIndex": idx,
+                "nextHop": gw,
+                "routeMetric": metric,
+                "interfaceMetric": 0,
+            }));
+        }
+
+        let mut routes = Vec::new();
+        for (prefix, device, gw) in &others {
+            routes.push(serde_json::json!({
+                "prefix": prefix,
+                "ifIndex": device_if_index(device),
+                "nextHop": gw,
+                "routeMetric": 1,
+                "interfaceMetric": 0,
+            }));
+        }
+
+        let snapshot = serde_json::json!({
+            "adapters": adapters,
+            "addrs": addrs,
+            "gateways": gateways,
+            "ifaces": ifaces,
+            "routes": routes,
+        });
+        let text = serde_json::to_string(&snapshot).map_err(|e| e.to_string())?;
+        parse_snapshot(&text)
+    }
+
+    /// 改动类脚本：写临时 shell 脚本，经 osascript 弹管理员密码提权执行。
+    /// 脚本内可用变量：$OUT（结果 json 路径）、$BEFORE/$AFTER（路由快照文件）、fail() 报错。
+    pub fn run_action_script(body: &str) -> Result<ScriptOutcome, String> {
+        let temp = std::env::temp_dir();
+        let unique = format!("{}-{}", std::process::id(), chrono::Local::now().timestamp_millis());
+        let script_path = temp.join(format!("dhlr-net-split-{unique}.sh"));
+        let out_path = temp.join(format!("dhlr-net-split-out-{unique}.json"));
+        let before_path = temp.join(format!("dhlr-net-split-before-{unique}.txt"));
+        let after_path = temp.join(format!("dhlr-net-split-after-{unique}.txt"));
+
+        let wrapper = format!(
+            r#"#!/bin/bash
+out='{out}'
+BEFORE='{before}'
+AFTER='{after}'
+fail() {{
+  msg=$(printf '%s' "$1" | sed 's/["\\]//g')
+  printf '{{"ok":false,"error":"%s"}}' "$msg" > "$out"
+  exit 1
+}}
+{body}
+"#,
+            out = out_path.to_string_lossy(),
+            before = before_path.to_string_lossy(),
+            after = after_path.to_string_lossy(),
+            body = body
+        );
+        std::fs::write(&script_path, wrapper).map_err(|e| format!("创建临时脚本失败: {e}"))?;
+
+        let script_escaped = script_path.to_string_lossy().replace('\'', "'\\''");
+        let applescript = format!(
+            "do shell script \"bash '{script_escaped}'\" with administrator privileges"
+        );
+        let output = std::process::Command::new("osascript")
+            .args(["-e", &applescript])
+            .output()
+            .map_err(|e| format!("请求管理员权限失败: {e}"))?;
+
+        let _ = std::fs::remove_file(&script_path);
+
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            if stderr.contains("User cancelled") || stderr.contains("cancel") {
+                return Err("已请求管理员权限，但授权被取消。如要应用配置，请重试并输入管理员密码。".into());
+            }
+            return Err(format!("提权执行失败: {}", stderr.trim().chars().take(300).collect::<String>()));
+        }
+
+        let text = std::fs::read_to_string(&out_path).map_err(|_| {
+            "未能获取执行结果（未生成结果文件）。请重试，或确认已授予管理员权限。".to_string()
+        })?;
+        let _ = std::fs::remove_file(&out_path);
+        let parsed: serde_json::Value =
+            serde_json::from_str(&text).map_err(|e| format!("解析执行结果失败: {e}"))?;
+
+        // macOS 脚本把 before/after 路由快照写在独立文件里，读回来填进 data
+        let before = std::fs::read_to_string(&before_path).unwrap_or_default();
+        let after = std::fs::read_to_string(&after_path).unwrap_or_default();
+        let _ = std::fs::remove_file(&before_path);
+        let _ = std::fs::remove_file(&after_path);
+
+        Ok(ScriptOutcome {
+            ok: parsed["ok"].as_bool().unwrap_or(false),
+            data: Some(serde_json::json!({ "before": before, "after": after })),
+            error: parsed["error"].as_str().map(|s| s.to_string()),
+        })
+    }
+
+    /// shell 单引号包裹（内部单引号用 '\'' 转义）
+    pub fn shq(s: &str) -> String {
+        format!("'{}'", s.replace('\'', "'\\''"))
+    }
+
+    pub fn prefix_to_netmask(prefix: u8) -> String {
+        let mask: u32 = if prefix == 0 { 0 } else { u32::MAX << (32 - prefix) };
+        format!(
+            "{}.{}.{}.{}",
+            (mask >> 24) & 0xff,
+            (mask >> 16) & 0xff,
+            (mask >> 8) & 0xff,
+            mask & 0xff
+        )
+    }
+}
+
+/// macOS 生成 apply 脚本：route add/delete 分流路由（不持久，重启失效）+
+/// networksetup -ordernetworkservices 把有线服务排到最前（默认流量走有线）。
+#[cfg(target_os = "macos")]
+fn build_apply_script(wired: &NetAdapterInfo, wifi: &NetAdapterInfo, planned: &[PlannedRoute]) -> ActionScript {
+    let device_of = |idx: u32| -> String {
+        if idx == wired.if_index {
+            wired.name.clone()
+        } else {
+            wifi.name.clone()
+        }
+    };
+    let mut commands = Vec::new();
+    let mut body = String::new();
+    body.push_str("netstat -rn -f inet > \"$BEFORE\"\n");
+    for p in planned {
+        let dev = device_of(p.if_index);
+        body.push_str(&format!(
+            "route delete -net {prefix} -ifscope {dev} 2>/dev/null || true\nroute add -net {prefix} {gw} -ifscope {dev} || fail \"route add -net {prefix} via {gw} on {dev} failed\"\n",
+            prefix = p.rule.prefix,
+            dev = dev,
+            gw = p.gateway,
+        ));
+        commands.push(format!(
+            "route add -net {} {} -ifscope {}",
+            p.rule.prefix, p.gateway, dev
+        ));
+    }
+    // 默认出口优先级：把有线服务排到最前（macOS 服务顺序决定默认路由优先级）
+    if let Some(mut order) = macos::current_service_order() {
+        let w = macos::shq(&wired.alias);
+        let f = macos::shq(&wifi.alias);
+        order.retain(|s| *s != wired.alias && *s != wifi.alias);
+        let mut args = vec![w, f];
+        args.extend(order.iter().map(|s| macos::shq(s)));
+        body.push_str(&format!(
+            "networksetup -ordernetworkservices {} || true\n",
+            args.join(" ")
+        ));
+        commands.push(format!("networksetup -ordernetworkservices {}", args.join(" ")));
+    }
+    body.push_str("netstat -rn -f inet > \"$AFTER\"\nprintf '{\"ok\":true}' > \"$OUT\"\n");
+    ActionScript { body, commands }
+}
+
+#[cfg(target_os = "macos")]
+fn build_restore_script(snapshot: &ApplySnapshot) -> Result<ActionScript, String> {
+    let parsed = read_net()?;
+    let device_of = |idx: u32| -> String {
+        parsed
+            .adapters
+            .iter()
+            .find(|a| a.if_index == idx)
+            .map(|a| a.name.clone())
+            .unwrap_or_default()
+    };
+    let mut commands = Vec::new();
+    let mut body = String::new();
+    body.push_str("netstat -rn -f inet > \"$BEFORE\"\n");
+    for route in &snapshot.routes {
+        let dev = device_of(route.if_index);
+        if dev.is_empty() {
+            continue;
+        }
+        body.push_str(&format!(
+            "route delete -net {prefix} -ifscope {dev} 2>/dev/null || true\n",
+            prefix = route.prefix,
+            dev = dev
+        ));
+        commands.push(format!(
+            "route delete -net {} -ifscope {}",
+            route.prefix, dev
+        ));
+    }
+    if let Some(order) = &snapshot.service_order {
+        let args: Vec<String> = order.iter().map(|s| macos::shq(s)).collect();
+        body.push_str(&format!(
+            "networksetup -ordernetworkservices {} || true\n",
+            args.join(" ")
+        ));
+        commands.push(format!("networksetup -ordernetworkservices {}", args.join(" ")));
+    }
+    body.push_str("netstat -rn -f inet > \"$AFTER\"\nprintf '{\"ok\":true}' > \"$OUT\"\n");
+    Ok(ActionScript { body, commands })
+}
+
+#[cfg(target_os = "macos")]
+fn build_static_ip_script(payload: &StaticIpPayload) -> Result<ActionScript, String> {
+    let parsed = read_net()?;
+    let adapter = parsed
+        .adapters
+        .iter()
+        .find(|a| a.if_index == payload.if_index)
+        .ok_or_else(|| format!("找不到 ifIndex 为 {} 的网卡，请刷新后重试", payload.if_index))?;
+    let mask = macos::prefix_to_netmask(payload.prefix_len);
+    let body = format!(
+        "networksetup -setmanual {port} {ip} {mask} {gw} || fail \"networksetup -setmanual {port} failed\"\nprintf '{{\"ok\":true}}' > \"$OUT\"\n",
+        port = macos::shq(&adapter.alias),
+        ip = payload.ip,
+        mask = mask,
+        gw = payload.gateway,
+    );
+    let commands = vec![format!(
+        "networksetup -setmanual {} {}/{} {}",
+        adapter.alias, payload.ip, payload.prefix_len, payload.gateway
+    )];
+    Ok(ActionScript { body, commands })
+}
+
+#[cfg(all(not(windows), not(target_os = "macos")))]
+fn build_apply_script(_w: &NetAdapterInfo, _f: &NetAdapterInfo, _p: &[PlannedRoute]) -> ActionScript {
+    ActionScript { body: String::new(), commands: vec!["不支持的平台".into()] }
+}
+
+#[cfg(all(not(windows), not(target_os = "macos")))]
+fn build_restore_script(_s: &ApplySnapshot) -> Result<ActionScript, String> {
+    Ok(ActionScript { body: String::new(), commands: vec!["不支持的平台".into()] })
+}
+
+#[cfg(all(not(windows), not(target_os = "macos")))]
+fn build_static_ip_script(_p: &StaticIpPayload) -> Result<ActionScript, String> {
+    Ok(ActionScript { body: String::new(), commands: vec!["不支持的平台".into()] })
 }
 
 // ---------- 单测 ----------
@@ -1084,5 +1552,105 @@ mod tests {
         // 没有应用记录
         let none = compute_status(&parsed, None, None, &rules());
         assert!(!none.applied);
+    }
+
+    #[cfg(target_os = "macos")]
+    mod macos_parsers {
+        use super::super::macos as m;
+
+        #[test]
+        fn parse_hardware_ports_pairs_port_and_device() {
+            let text = "Hardware Port: Wi-Fi\nDevice: en0\nEthernet Address: aa:bb\n\nHardware Port: USB 10/100/1000 LAN\nDevice: en5\nEthernet Address: cc:dd\n";
+            let ports = m::parse_hardware_ports(text);
+            assert_eq!(
+                ports,
+                vec![
+                    ("Wi-Fi".to_string(), "en0".to_string()),
+                    ("USB 10/100/1000 LAN".to_string(), "en5".to_string()),
+                ]
+            );
+        }
+
+        #[test]
+        fn parse_ifconfig_inet_reads_ip_and_netmask() {
+            let text = "en0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500\n\tinet 192.168.1.100 netmask 0xffffff00 broadcast 192.168.1.255\n\tinet6 fe80::1%en0 prefixlen 64";
+            assert_eq!(
+                m::parse_ifconfig_inet(text),
+                Some(("192.168.1.100".to_string(), 24))
+            );
+            // 无 inet 行
+            assert_eq!(m::parse_ifconfig_inet("en1: flags=8863"), None);
+        }
+
+        #[test]
+        fn netmask_to_prefix_common_masks() {
+            assert_eq!(m::netmask_to_prefix("0xffffff00"), Some(24));
+            assert_eq!(m::netmask_to_prefix("0xffff0000"), Some(16));
+            assert_eq!(m::netmask_to_prefix("0xffffffff"), Some(32));
+            assert_eq!(m::netmask_to_prefix("0xzz"), None);
+        }
+
+        #[test]
+        fn parse_route_get_default_reads_interface() {
+            let text = "   route to: default\ndestination: default\n    gateway: 192.168.1.1\n  interface: en0\n";
+            assert_eq!(m::parse_route_get_default(text), Some("en0".to_string()));
+            assert_eq!(m::parse_route_get_default("nothing"), None);
+        }
+
+        #[test]
+        fn parse_netstat_splits_defaults_and_routes() {
+            let text = "Routing tables\n\nInternet:\nDestination        Gateway            Flags        Netif Expire\ndefault            192.168.1.1        UGScg          en0\ndefault            10.0.0.1           UGSc           en5\n100.64.0.0/16      10.0.0.1           UGSc           en5\n192.168.1.0/24     link#8             UCS            en0\n";
+            let (defaults, others) = m::parse_netstat(text);
+            assert_eq!(defaults.len(), 2);
+            assert_eq!(defaults[0], ("en0".to_string(), "192.168.1.1".to_string(), 0));
+            assert_eq!(defaults[1], ("en5".to_string(), "10.0.0.1".to_string(), 1));
+            assert_eq!(others.len(), 2);
+            assert_eq!(others[0].0, "100.64.0.0/16");
+            assert_eq!(others[0].1, "en5");
+        }
+
+        #[test]
+        fn parse_service_order_skips_header_and_marks() {
+            let text = "An asterisk (*) denotes that a network service is disabled.\nWi-Fi\n*Thunderbolt Bridge\nUSB 10/100/1000 LAN\n";
+            assert_eq!(
+                m::parse_service_order(text),
+                vec![
+                    "Wi-Fi".to_string(),
+                    "Thunderbolt Bridge".to_string(),
+                    "USB 10/100/1000 LAN".to_string(),
+                ]
+            );
+        }
+
+        #[test]
+        fn port_if_type_maps_wifi_and_ethernet() {
+            assert_eq!(m::port_if_type("Wi-Fi"), 71);
+            assert_eq!(m::port_if_type("USB 10/100/1000 LAN"), 6);
+            assert_eq!(m::port_if_type("Thunderbolt Bridge"), 0);
+        }
+
+        #[test]
+        fn prefix_to_netmask_converts() {
+            assert_eq!(m::prefix_to_netmask(24), "255.255.255.0");
+            assert_eq!(m::prefix_to_netmask(16), "255.255.0.0");
+            assert_eq!(m::prefix_to_netmask(32), "255.255.255.255");
+        }
+
+        #[test]
+        fn device_if_index_is_stable() {
+            assert_eq!(m::device_if_index("en0"), m::device_if_index("en0"));
+            assert_ne!(m::device_if_index("en0"), m::device_if_index("en1"));
+        }
+
+        /// 真机只读冒烟：跑 networksetup/ifconfig/netstat/route 采集并解析。
+        /// 仅读取本机网络状态，不做任何改动；默认 #[ignore]，用
+        /// `cargo test -- --ignored macos_read_net_smoke` 手动触发。
+        #[test]
+        #[ignore]
+        fn macos_read_net_smoke() {
+            let parsed = m::read_net().expect("read_net 应能采集本机网络信息");
+            println!("adapters: {:?}", parsed.adapters);
+            assert!(!parsed.adapters.is_empty(), "应至少解析出一块 IPv4 网卡");
+        }
     }
 }

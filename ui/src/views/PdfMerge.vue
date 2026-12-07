@@ -4,8 +4,10 @@ import type { Ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import FileDropZone from "../components/FileDropZone.vue";
 import SortableFileList from "../components/SortableFileList.vue";
+import OperationPreview from "../components/OperationPreview.vue";
 import { useSessionState } from "../utils/sessionState";
 import { useHandoffNotice } from "../utils/useHandoffNotice";
+import { useOperationPreview } from "../utils/useOperationPreview";
 
 const runCommand =
   inject<(cmd: string, payload: unknown) => Promise<void>>("runCommand")!;
@@ -17,6 +19,14 @@ const mergeOutput = useSessionState("pdfMerge.output", "");
 // 从首页带入文件时给一次轻提示
 useHandoffNotice("pdfMerge.inputs");
 
+const { previewItems, previewLoading, previewError, refreshPreview } =
+  useOperationPreview();
+
+function previewMerge() {
+  if (!mergeInputs.value.length) return;
+  void refreshPreview({ kind: "pdf_merge", inputs: mergeInputs.value });
+}
+
 async function pickFiles() {
   const paths = await invoke<string[]>("select_files", { filter: "pdf" });
   if (paths) mergeInputs.value = [...mergeInputs.value, ...paths];
@@ -25,7 +35,7 @@ async function pickFiles() {
 async function onPickMergeSave() {
   const p = await invoke<string | null>("select_save_file", {
     filter: "pdf",
-    default_name: "merged.pdf",
+    defaultName: "merged.pdf",
   });
   if (p) mergeOutput.value = p;
 }
@@ -80,9 +90,36 @@ function runMerge() {
 
     <div class="action-bar">
       <div class="muted-text">确认顺序无误后开始合并。</div>
-      <el-button type="primary" :loading="running" @click="runMerge">
-        {{ running ? "执行中..." : "开始执行" }}
-      </el-button>
+      <div class="form-row-btns">
+        <el-button
+          :disabled="mergeInputs.length === 0"
+          :loading="previewLoading"
+          @click="previewMerge"
+        >
+          预览结果
+        </el-button>
+        <el-button type="primary" :loading="running" @click="runMerge">
+          {{ running ? "执行中..." : "开始执行" }}
+        </el-button>
+      </div>
     </div>
+
+    <div v-if="previewError" class="preview-error muted-text">
+      预览失败：{{ previewError }}
+    </div>
+    <OperationPreview
+      :items="previewItems"
+      :loading="previewLoading"
+      title="合并结果预览"
+      @refresh="previewMerge"
+    />
   </div>
 </template>
+
+<style scoped>
+.preview-error {
+  margin-top: 8px;
+  font-size: var(--font-xs);
+  color: var(--danger);
+}
+</style>

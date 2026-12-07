@@ -15,7 +15,7 @@ Design rationale: [`docs/ui-redesign.md`](docs/ui-redesign.md).
 ## Features
 
 - `Word 转 PDF` (GUI, `/word/to-pdf`, CLI `dhlr word2pdf`): convert one `.docx`, several `.docx`, or every `.docx` in a directory. Each file gets its own PDF **in the same folder with the same name** (`report.docx` → `report.pdf`); nothing is merged. `--skip-existing` keeps existing PDFs untouched.
-- `PDF 页面编辑` (GUI, `/pdf/compose`) shows two **equal, editable** panels (左文档 / 右文档). Drag a PDF or PNG/JPG into either panel using the native Tauri file drag; drag pages between panels (edges = insert, center = replace), reorder or delete them, then "保存并替换" writes each edited panel back to its own original PDF. "另存为" and "撤销更改" are also available.
+- `PDF 页面编辑` (GUI, `/pdf/compose`) shows two **equal, editable** panels (左文档 / 右文档). Dropped or selected files are copied into a temporary workspace first — every read (thumbnails, preview, page sizes, compose source) uses the copy, so the original stays untouched until you save. Drag pages between panels (edges = insert, center = replace; cross-panel drags copy, same-panel drags move), tick the checkbox on a page to select several pages for batch drag or batch delete, then "保存" writes each edited panel back to its own original PDF after auto-backing-up the originals with a timestamped `.bak` file in the same folder. "另存为" and "撤销" are also available.
 - `print` opens the PDF print workspace: per-page thumbnails, page selection, full-page preview, and printing only the selected pages.
 - `p2i` converts a PDF into one grid PNG or per-page PNG files.
 - `i2p` merges images into a single PDF.
@@ -125,11 +125,13 @@ Build standalone GUI executable (Tauri):
 pnpm tauri build
 ```
 
-Release output (under `CARGO_TARGET_DIR`, `target/` by default):
+Release output (under `src-tauri/target/release/`):
 
-- Windows: `release/dhlr-tauri.exe`, plus NSIS/MSI installers under `release/bundle/`.
-- macOS: `release/dhlr-tauri`, plus `dhlr.app` and a `.dmg` installer under `release/bundle/`.
-- Linux: `release/dhlr-tauri`, plus available distribution bundles under `release/bundle/`.
+- Windows: `dhlr-tauri.exe`, plus NSIS installer under `src-tauri/target/release/bundle/nsis/`.
+- macOS: `dhlr-tauri`, plus `dhlr.app` and a `.dmg` installer under `src-tauri/target/release/bundle/dmg/`.
+- Linux: `dhlr-tauri`, plus available distribution bundles under `src-tauri/target/release/bundle/`.
+
+Pre-built installers for macOS (`.dmg`) and Windows (`.exe`) are published on the [Releases page](https://github.com/LiDengHui/pdf-image/releases). The installers are unsigned: on macOS, right-click the app → Open (or run `xattr -cr /Applications/dhlr.app`); on Windows, click "More info → Run anyway" if SmartScreen warns.
 
 The web frontend is compiled into the app. Pandoc is not bundled; install it separately or point the CLI to it with `PANDOC`/`--pandoc`.
 
@@ -209,7 +211,7 @@ pnpm tauri dev
 pnpm tauri build
 ```
 
-`md2pdf` uses Chrome, Edge, Chromium, or Brave from `/Applications` automatically; set `DHLR_BROWSER` or pass `--browser <path>` to override discovery. `add-path`, Windows context-menu integration, network-split configuration, and process management are Windows-only; on macOS those commands return a clear unsupported-platform message.
+`md2pdf` uses Chrome, Edge, Chromium, or Brave from `/Applications` automatically; set `DHLR_BROWSER` or pass `--browser <path>` to override discovery. `add-path`, Windows context-menu integration, and process management are Windows-only; on macOS those commands return a clear unsupported-platform message. Network-split works on both Windows and macOS: on macOS it reads adapters via `networksetup`/`ifconfig`/`netstat`, applies split routes with `route` + `networksetup -ordernetworkservices`, and prompts once for admin rights via `osascript`.
 
 ## Platform notes
 

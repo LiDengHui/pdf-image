@@ -43,6 +43,7 @@ declare module 'vue' {
     FileDropZone: typeof import('./components/FileDropZone.vue')['default']
     FormContent: typeof import('./components/dialogs/FormContent.vue')['default']
     NestedContent: typeof import('./components/dialogs/NestedContent.vue')['default']
+    OperationPreview: typeof import('./components/OperationPreview.vue')['default']
     PageThumb: typeof import('./components/PageThumb.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']

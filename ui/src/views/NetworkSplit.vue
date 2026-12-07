@@ -3,6 +3,7 @@ import { ref, computed, watch, inject, onMounted } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { Refresh, Switch } from "@element-plus/icons-vue";
 import { useSessionState } from "../utils/sessionState";
+import { isMac } from "../utils/platform";
 
 interface NetAdapterInfo {
   if_index: number;
@@ -96,7 +97,9 @@ const wiredOptions = computed(() => adapters.value);
 const wifiOptions = computed(() => adapters.value);
 
 function adapterLabel(a: NetAdapterInfo) {
-  return `${a.alias}（${a.ip}/${a.prefix_len}，ifIndex ${a.if_index}）`;
+  // macOS 用设备名（en0/en5…）标识网卡；Windows 显示 ifIndex
+  const id = isMac ? a.name : `ifIndex ${a.if_index}`;
+  return `${a.alias}（${a.ip}/${a.prefix_len}，${id}）`;
 }
 
 async function refreshAdapters() {
@@ -294,7 +297,9 @@ async function apply() {
   }
   try {
     await ElMessageBox.confirm(
-      `将修改两块网卡的跃点数，并按 ${rules.value.length} 条规则添加持久化静态路由。非管理员运行时会弹出 UAC 授权窗口。`,
+      isMac
+        ? `将按 ${rules.value.length} 条规则添加分流路由，并调整网络服务顺序使默认流量走有线。macOS 的分流路由不随系统重启保留，重启后需重新应用。非管理员运行时会请求管理员授权。`
+        : `将修改两块网卡的跃点数，并按 ${rules.value.length} 条规则添加持久化静态路由。非管理员运行时会弹出 UAC 授权窗口。`,
       "确认应用分流配置",
       {
         type: "warning",
@@ -311,7 +316,9 @@ async function apply() {
 async function restore() {
   try {
     await ElMessageBox.confirm(
-      "将删除本功能添加的静态路由，并恢复两块网卡应用前的跃点配置。",
+      isMac
+        ? "将删除本功能添加的分流路由，并恢复应用前的网络服务顺序。"
+        : "将删除本功能添加的静态路由，并恢复两块网卡应用前的跃点配置。",
       "确认还原默认配置",
       {
         type: "warning",
@@ -348,8 +355,11 @@ async function applyStaticIp() {
     return;
   }
   try {
+    const wifiName = isMac
+      ? (adapters.value.find((a) => a.if_index === wifiSel.value)?.name ?? "")
+      : `ifIndex ${wifiSel.value}`;
     await ElMessageBox.confirm(
-      `将把 WiFi 网卡（ifIndex ${wifiSel.value}）改为静态 IP ${staticIp.value}/${staticPrefix.value}，网关 ${staticGateway.value}。原 DHCP 地址会被移除。`,
+      `将把 WiFi 网卡（${wifiName}）改为静态 IP ${staticIp.value}/${staticPrefix.value}，网关 ${staticGateway.value}。原 DHCP 地址会被移除。`,
       "确认设置静态 IP",
       {
         type: "warning",
@@ -463,11 +473,18 @@ onMounted(async () => {
         <el-table-column label="默认网关" width="130">
           <template #default="{ row }">{{ row.gateway || "—" }}</template>
         </el-table-column>
-        <el-table-column prop="if_index" label="ifIndex" width="80" />
-        <el-table-column label="跃点" width="110">
+        <el-table-column :label="isMac ? '接口' : 'ifIndex'" width="90">
+          <template #default="{ row }">{{
+            isMac ? row.name : row.if_index
+          }}</template>
+        </el-table-column>
+        <el-table-column :label="isMac ? '优先级' : '跃点'" width="110">
           <template #default="{ row }">
-            {{ row.interface_metric
-            }}{{ row.automatic_metric ? "（自动）" : "" }}
+            <template v-if="isMac">服务顺序</template>
+            <template v-else
+              >{{ row.interface_metric
+              }}{{ row.automatic_metric ? "（自动）" : "" }}</template
+            >
           </template>
         </el-table-column>
         <el-table-column label="类型" width="70">
@@ -486,8 +503,14 @@ onMounted(async () => {
         </div>
       </template>
       <div class="card-hint">
-        应用后：默认流量走有线（跃点 10），下表中各网段按所选出口走线（WiFi 跃点
-        50，分流路由优先）。网关与网卡参数在应用时从本机实时读取。
+        <template v-if="isMac">
+          应用后：默认流量走有线（服务顺序最前），下表中各网段按所选出口走线（分流路由优先）。macOS
+          分流路由不随重启保留，重启后需重新应用。网关与网卡参数在应用时从本机实时读取。
+        </template>
+        <template v-else>
+          应用后：默认流量走有线（跃点 10），下表中各网段按所选出口走线（WiFi
+          跃点 50，分流路由优先）。网关与网卡参数在应用时从本机实时读取。
+        </template>
       </div>
       <el-table :data="rules" size="small" style="margin-bottom: 12px">
         <el-table-column type="index" label="#" width="50" />

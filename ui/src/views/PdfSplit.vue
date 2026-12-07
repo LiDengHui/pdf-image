@@ -4,8 +4,10 @@ import type { Ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import FileDropZone from "../components/FileDropZone.vue";
 import SortableFileList from "../components/SortableFileList.vue";
+import OperationPreview from "../components/OperationPreview.vue";
 import { useSessionState } from "../utils/sessionState";
 import { useHandoffNotice } from "../utils/useHandoffNotice";
+import { useOperationPreview } from "../utils/useOperationPreview";
 
 const runCommand =
   inject<(cmd: string, payload: unknown) => Promise<void>>("runCommand")!;
@@ -17,6 +19,18 @@ const splitOutput = useSessionState("pdfSplit.output", "");
 // 从首页带入文件时给一次轻提示
 useHandoffNotice("pdfSplit.inputs");
 const splitPages = useSessionState("pdfSplit.pages", "");
+
+const { previewItems, previewLoading, previewError, refreshPreview } =
+  useOperationPreview();
+
+function previewSplit() {
+  if (!splitInputs.value.length) return;
+  void refreshPreview({
+    kind: "pdf_split",
+    input: splitInputs.value[0],
+    pages: splitPages.value || null,
+  });
+}
 
 async function onPickSplitFiles() {
   const paths = await invoke<string[]>("select_files", { filter: "pdf" });
@@ -91,14 +105,41 @@ async function runSplit() {
       <div class="muted-text">
         页码留空时默认逐页拆分；多个文件将按列表顺序逐个执行。
       </div>
-      <el-button
-        type="primary"
-        :loading="running"
-        :disabled="splitInputs.length === 0"
-        @click="runSplit"
-      >
-        {{ running ? "执行中..." : "开始执行" }}
-      </el-button>
+      <div class="form-row-btns">
+        <el-button
+          :disabled="splitInputs.length === 0"
+          :loading="previewLoading"
+          @click="previewSplit"
+        >
+          预览结果
+        </el-button>
+        <el-button
+          type="primary"
+          :loading="running"
+          :disabled="splitInputs.length === 0"
+          @click="runSplit"
+        >
+          {{ running ? "执行中..." : "开始执行" }}
+        </el-button>
+      </div>
     </div>
+
+    <div v-if="previewError" class="preview-error muted-text">
+      预览失败：{{ previewError }}
+    </div>
+    <OperationPreview
+      :items="previewItems"
+      :loading="previewLoading"
+      title="拆分结果预览"
+      @refresh="previewSplit"
+    />
   </div>
 </template>
+
+<style scoped>
+.preview-error {
+  margin-top: 8px;
+  font-size: var(--font-xs);
+  color: var(--danger);
+}
+</style>

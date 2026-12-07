@@ -142,9 +142,9 @@ export const routes = [
     name: "md-to-docx",
     component: Md2Docx,
     meta: {
-      label: "Markdown 转 Word",
+      label: "MD 转 Word",
       group: "文档",
-      desc: "Markdown 转 docx，保留公式与 mermaid 图。",
+      desc: "MD 转 docx，保留公式与 mermaid 图。",
     },
   },
   {
@@ -152,9 +152,9 @@ export const routes = [
     name: "md-to-pdf",
     component: Md2Pdf,
     meta: {
-      label: "Markdown 转 PDF",
+      label: "MD 转 PDF",
       group: "文档",
-      desc: "Markdown、Word、图片合并排版后输出 PDF。",
+      desc: "MD、Word、图片合并排版后输出 PDF。",
     },
   },
   {

@@ -110,13 +110,13 @@ export const navSections: NavSection[] = [
       },
       {
         path: "/md/to-docx",
-        label: "Markdown 转 Word",
+        label: "MD 转 Word",
         icon: EditPen,
         keywords: ["markdown", "md", "word", "docx"],
       },
       {
         path: "/md/to-pdf",
-        label: "Markdown 转 PDF",
+        label: "MD 转 PDF",
         icon: EditPen,
         keywords: ["markdown", "md", "pdf"],
       },

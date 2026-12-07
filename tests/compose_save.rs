@@ -107,3 +107,76 @@ open(sys.argv[1],'wb').write(png)
     assert_eq!(sizes[1].width, 500.0);
     assert_eq!(sizes[3].width, 300.0);
 }
+
+#[test]
+fn composing_from_staged_copy_leaves_original_untouched() {
+    use lopdf::{Document as LoDocument, Object, dictionary};
+    use pdf_to_image::print::{ComposeItem, PageRef, compose_items, page_sizes};
+    use tempfile::tempdir;
+
+    let temp = tempdir().unwrap();
+    let mut doc = LoDocument::with_version("1.5");
+    let pages_id = doc.new_object_id();
+    let page_id = doc.new_object_id();
+    doc.objects.insert(
+        page_id,
+        Object::Dictionary(dictionary! {
+            "Type" => "Page",
+            "Parent" => pages_id,
+            "MediaBox" => vec![0.into(), 0.into(), 420.into(), 595.into()],
+            "Resources" => dictionary! {},
+            "Contents" => Object::Null
+        }),
+    );
+    doc.objects.insert(
+        pages_id,
+        Object::Dictionary(dictionary! {
+            "Type" => "Pages",
+            "Kids" => vec![Object::Reference(page_id)],
+            "Count" => 1
+        }),
+    );
+    let catalog = doc.add_object(dictionary! {"Type" => "Catalog", "Pages" => pages_id});
+    doc.trailer.set("Root", catalog);
+    doc.compress();
+
+    let original = temp.path().join("original.pdf");
+    doc.save(&original).unwrap();
+    let before = std::fs::read(&original).unwrap();
+
+    // 模拟 stage_compose_file：先复制到临时工作区
+    let work_dir = temp.path().join("work");
+    std::fs::create_dir_all(&work_dir).unwrap();
+    let work = work_dir.join("document.pdf");
+    std::fs::copy(&original, &work).unwrap();
+
+    // 在复制体上编辑：插入自身页，输出到独立目标
+    let items = vec![
+        ComposeItem::Pdf(PageRef { doc: 0, page: 1 }),
+        ComposeItem::Pdf(PageRef { doc: 0, page: 1 }),
+    ];
+    let target = temp.path().join("target.pdf");
+    compose_items(&work, &[], &items, &target).unwrap();
+
+    assert_eq!(std::fs::read(&original).unwrap(), before, "原文件不应被修改");
+    assert_eq!(page_sizes(&target).unwrap().len(), 2);
+}
+
+#[test]
+fn backup_existing_creates_timestamped_copy_and_skips_missing() {
+    use pdf_to_image::print::{backup_existing, backup_path_for};
+    use std::path::Path;
+    use tempfile::tempdir;
+
+    let temp = tempdir().unwrap();
+    let original = temp.path().join("doc.pdf");
+    std::fs::write(&original, b"original bytes").unwrap();
+
+    let stamp = "20261205-120000";
+    let backup = backup_existing(&original, stamp).unwrap().unwrap();
+    assert_eq!(backup, backup_path_for(Path::new(&original), stamp));
+    assert_eq!(std::fs::read(&backup).unwrap(), b"original bytes");
+
+    let missing = temp.path().join("missing.pdf");
+    assert!(backup_existing(&missing, stamp).unwrap().is_none());
+}

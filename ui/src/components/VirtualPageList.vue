@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { ElMessage } from "element-plus";
 import PageThumb from "./PageThumb.vue";
 
 export interface PageSizeInfo {
@@ -12,7 +13,7 @@ export type PanelPage =
   | { id: number; kind: "pdf"; sourceDoc: 0 | 1; page: number }
   | { id: number; kind: "image"; path: string };
 
-export type DropMode = "before" | "after" | "replace";
+export type DropMode = "before" | "after";
 export interface DropTarget {
   doc: number;
   index: number;
@@ -27,26 +28,26 @@ const props = defineProps<{
   label?: string;
   dropTarget: DropTarget | null;
   dragging: boolean;
+  dragSource?: { doc: number; index: number } | null;
+  empty?: boolean;
+  selected?: number[];
+  dense?: boolean;
 }>();
 
 const emit = defineEmits<{
   pointerStart: [doc: number, index: number, event: PointerEvent];
-  preview: [doc: number, item: PanelPage];
-  removePage: [doc: number, index: number];
-  movePage: [doc: number, index: number, delta: number];
   visible: [doc: number, items: PanelPage[]];
 }>();
 
-const CONTENT_WIDTH = 130;
-const ROW_PADDING = 28;
-const MIN_ROW = 96;
-const MAX_ROW = 260;
+const ROW_PADDING = 10;
+const MIN_ROW = 64;
+const MAX_ROW = 900;
 const OVERSCAN = 3;
 
 const viewport = ref<HTMLElement | null>(null);
 const scrollTop = ref(0);
 const viewportHeight = ref(480);
-const contentWidth = ref(CONTENT_WIDTH);
+const contentWidth = ref(150);
 let observer: ResizeObserver | null = null;
 
 function onScroll() {
@@ -142,130 +143,187 @@ function isDrop(index: number, mode: DropMode) {
   );
 }
 
-function sourceLabel(item: PanelPage) {
-  if (item.kind === "image") return "图片";
-  return item.sourceDoc === props.doc
-    ? "本页"
-    : item.sourceDoc === 0
-      ? "左"
-      : "右";
+function dropHint(index: number): string {
+  if (isDrop(index, "before")) return "插入到此处";
+  if (isDrop(index, "after")) return "插入到此处";
+  return "";
 }
 
-function pageLabel(item: PanelPage, index: number) {
-  if (item.kind === "image") return item.path.split(/[\\/]/).pop() || "图片";
-  return `第 ${item.page} 页 · 位置 ${index + 1}`;
+function isDragSource(index: number) {
+  return (
+    props.dragging &&
+    props.dragSource?.doc === props.doc &&
+    props.dragSource?.index === index
+  );
 }
+
+function isSelected(index: number) {
+  return props.selected?.includes(index) ?? false;
+}
+
+const jumpPage = ref("");
+
+function scrollToPage() {
+  const page = Number(jumpPage.value);
+  if (!Number.isFinite(page) || page < 1 || page > props.pages.length) {
+    ElMessage.warning(`页码需在 1–${props.pages.length} 之间`);
+    return;
+  }
+  const target = offsets.value[page - 1] ?? 0;
+  if (viewport.value) viewport.value.scrollTop = target;
+  scrollTop.value = target;
+  jumpPage.value = "";
+}
+
+function measureViewport() {
+  const el = viewport.value;
+  if (!el) return;
+  const h = el.clientHeight || 480;
+  // 仅当数值真正变化时才写入，避免观察者回调反复触发自身
+  if (viewportHeight.value !== h) viewportHeight.value = h;
+  const thumb = el.querySelector<HTMLElement>(".virtual-thumb");
+  if (thumb?.clientWidth && contentWidth.value !== thumb.clientWidth) {
+    contentWidth.value = thumb.clientWidth;
+  }
+}
+
+let measureFrame = 0;
+function scheduleMeasure() {
+  if (measureFrame) cancelAnimationFrame(measureFrame);
+  measureFrame = requestAnimationFrame(() => {
+    measureFrame = 0;
+    measureViewport();
+  });
+}
+
+watch(
+  () => [props.pages.length, props.dense],
+  () => scheduleMeasure(),
+);
 
 onMounted(() => {
   const el = viewport.value;
   if (!el) return;
-  const measure = () => {
-    const thumb = el.querySelector<HTMLElement>(".virtual-thumb");
-    viewportHeight.value = el.clientHeight || 480;
-    if (thumb?.clientWidth) contentWidth.value = thumb.clientWidth;
-  };
-  measure();
-  observer = new ResizeObserver(measure);
+  measureViewport();
+  observer = new ResizeObserver(scheduleMeasure);
   observer.observe(el);
 });
 
-onBeforeUnmount(() => observer?.disconnect());
+onBeforeUnmount(() => {
+  observer?.disconnect();
+  if (measureFrame) cancelAnimationFrame(measureFrame);
+});
 </script>
 
 <template>
-  <div ref="viewport" class="virtual-viewport" @scroll.passive="onScroll">
-    <div class="virtual-spacer" :style="{ height: `${range.totalHeight}px` }">
-      <div
-        class="virtual-window"
-        :style="{ transform: `translateY(${range.offsetTop}px)` }"
-      >
+  <div class="virtual-root" :class="{ dense }">
+    <div v-if="pages.length > 20" class="jump-bar">
+      <span class="muted-text">跳至</span>
+      <input
+        v-model="jumpPage"
+        type="number"
+        min="1"
+        :max="pages.length"
+        :placeholder="`1–${pages.length}`"
+        @keydown.enter.prevent="scrollToPage"
+      />
+      <el-button text size="small" @click="scrollToPage">前往</el-button>
+    </div>
+    <div
+      ref="viewport"
+      class="virtual-viewport"
+      :class="{ 'is-empty': empty || pages.length === 0 }"
+      @scroll.passive="onScroll"
+    >
+      <div class="virtual-spacer" :style="{ height: `${range.totalHeight}px` }">
         <div
-          v-for="row in visibleRows"
-          :key="row.item.id"
-          class="virtual-row"
-          :class="{
-            'drop-before': dragging && isDrop(row.index, 'before'),
-            'drop-after': dragging && isDrop(row.index, 'after'),
-            'drop-replace': dragging && isDrop(row.index, 'replace'),
-          }"
-          :style="{ height: `${row.height}px` }"
-          :data-doc="doc"
-          :data-index="row.index"
-          @pointerdown="emit('pointerStart', doc, row.index, $event)"
+          class="virtual-window"
+          :style="{ transform: `translateY(${range.offsetTop}px)` }"
         >
-          <div class="virtual-page-index">{{ row.index + 1 }}</div>
-          <div class="virtual-thumb">
-            <PageThumb
-              :page="row.index + 1"
-              :selected="false"
-              :aspect="aspectOf(row.item)"
-              :src="thumbSrc(row.item)"
-              :loading="false"
-              @toggle="emit('preview', doc, row.item)"
-              @preview="emit('preview', doc, row.item)"
-            />
-          </div>
-          <div class="virtual-info">
-            <div class="virtual-title">
-              {{ pageLabel(row.item, row.index) }}
+          <div
+            v-for="row in visibleRows"
+            :key="row.item.id"
+            class="virtual-row"
+            :class="{
+              'drop-before': dragging && isDrop(row.index, 'before'),
+              'drop-after': dragging && isDrop(row.index, 'after'),
+              'is-drag-source': isDragSource(row.index),
+              'is-selected': isSelected(row.index),
+            }"
+            :style="{ height: `${row.height}px` }"
+            :data-doc="doc"
+            :data-index="row.index"
+            @pointerdown="emit('pointerStart', doc, row.index, $event)"
+          >
+            <div class="virtual-thumb">
+              <PageThumb
+                :page="row.index + 1"
+                :selected="isSelected(row.index)"
+                :aspect="aspectOf(row.item)"
+                :src="thumbSrc(row.item)"
+                :loading="!thumbSrc(row.item)"
+                :show-label="false"
+              />
+              <span class="page-no">{{ row.index + 1 }}</span>
+              <span v-if="isSelected(row.index)" class="page-check">✓</span>
             </div>
-            <el-tag size="small" effect="plain">{{
-              sourceLabel(row.item)
-            }}</el-tag>
-            <div class="virtual-actions">
-              <el-button
-                text
-                size="small"
-                :disabled="row.index === 0"
-                @click.stop="emit('movePage', doc, row.index, -1)"
-              >
-                上移
-              </el-button>
-              <el-button
-                text
-                size="small"
-                :disabled="row.index === pages.length - 1"
-                @click.stop="emit('movePage', doc, row.index, 1)"
-              >
-                下移
-              </el-button>
-              <el-button
-                text
-                size="small"
-                @click.stop="emit('preview', doc, row.item)"
-                >预览</el-button
-              >
-              <el-button
-                text
-                size="small"
-                type="danger"
-                @click.stop="emit('removePage', doc, row.index)"
-              >
-                删除
-              </el-button>
-            </div>
-            <div v-if="isDrop(row.index, 'replace')" class="replace-hint">
-              松开替换此页
+            <div
+              v-if="dragging && dropHint(row.index)"
+              class="drop-hint"
+              :class="`drop-hint-${dropTarget?.mode}`"
+            >
+              {{ dropHint(row.index) }}
             </div>
           </div>
         </div>
       </div>
-    </div>
-    <div v-if="pages.length === 0" class="virtual-empty muted-text">
-      拖入 PDF 或图片到这里，或从另一面板拖一页过来
+      <div v-if="pages.length === 0" class="virtual-empty">
+        <div class="empty-steps">
+          <span class="empty-icon">⇢</span>
+          <strong>把 PDF 拖到这里</strong>
+          <span class="muted-text">或从另一侧拖一页过来，开始编辑</span>
+        </div>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
+.virtual-root {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.jump-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 4px 8px 0;
+  font-size: var(--font-xs);
+}
+.jump-bar input {
+  width: 72px;
+  padding: 2px 6px;
+  font-size: var(--font-xs);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--canvas);
+  color: var(--text);
+}
 .virtual-viewport {
   position: relative;
-  height: 480px;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 4px;
+  padding: 6px;
   background: var(--surface-subtle);
-  border-radius: var(--radius-md);
+  container-type: inline-size;
+}
+.virtual-viewport.is-empty {
+  flex: 0 0 180px;
 }
 .virtual-spacer {
   position: relative;
@@ -282,22 +340,40 @@ onBeforeUnmount(() => observer?.disconnect());
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 8px;
+  justify-content: center;
+  padding: 4px 8px;
   border-radius: var(--radius-md);
   box-sizing: border-box;
-  cursor: grab;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
   transition: background 0.12s ease;
 }
 .virtual-row:active {
   cursor: grabbing;
 }
 .virtual-row:hover {
-  background: var(--canvas);
+  background: transparent;
 }
-.virtual-row.drop-replace {
-  background: var(--accent-soft);
-  box-shadow: inset 3px 0 0 var(--accent);
+.virtual-row.is-drag-source {
+  opacity: 0.4;
+}
+.virtual-row.is-selected {
+  background: transparent;
+}
+.drop-hint {
+  position: absolute;
+  right: 8px;
+  bottom: 2px;
+  z-index: 3;
+  font-size: var(--font-xs);
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--canvas);
+  padding: 1px 8px;
+  border-radius: 999px;
+  box-shadow: var(--elevation-1);
+  pointer-events: none;
 }
 .virtual-row.drop-before::before,
 .virtual-row.drop-after::after {
@@ -317,55 +393,68 @@ onBeforeUnmount(() => observer?.disconnect());
 .virtual-row.drop-after::after {
   bottom: 0;
 }
-.virtual-page-index {
-  width: 28px;
-  flex-shrink: 0;
-  text-align: center;
-  font-size: var(--font-xs);
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
 .virtual-thumb {
-  width: 130px;
+  position: relative;
+  width: 36cqi;
+  max-width: 210px;
+  min-width: 120px;
   flex-shrink: 0;
 }
-.virtual-info {
-  flex: 1;
-  min-width: 0;
+.virtual-root.dense .virtual-thumb {
+  width: 24cqi;
+  max-width: 140px;
+  min-width: 90px;
+}
+.page-no {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 3;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--font-xs);
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+  border-radius: 999px;
+  pointer-events: none;
+}
+.page-check {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--accent);
+  border-radius: 50%;
+  box-shadow: var(--elevation-1);
+  pointer-events: none;
+}
+.empty-steps {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   gap: 4px;
 }
-.virtual-title {
-  font-size: var(--font-sm);
-  font-weight: 500;
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 100%;
+.empty-steps strong {
+  font-size: var(--font-base);
+  color: var(--text-secondary);
 }
-.virtual-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  opacity: 0;
-  transition: opacity 0.12s ease;
-}
-.virtual-row:hover .virtual-actions,
-.virtual-row:focus-within .virtual-actions {
-  opacity: 1;
-}
-@media (hover: none) {
-  .virtual-actions {
-    opacity: 1;
-  }
-}
-.replace-hint {
-  font-size: var(--font-xs);
+.empty-icon {
+  font-size: 22px;
   color: var(--accent);
-  font-weight: 600;
+  line-height: 1;
 }
 .virtual-empty {
   position: absolute;

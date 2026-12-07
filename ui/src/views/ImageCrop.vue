@@ -4,8 +4,10 @@ import type { Ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import FileDropZone from "../components/FileDropZone.vue";
 import SortableFileList from "../components/SortableFileList.vue";
+import OperationPreview from "../components/OperationPreview.vue";
 import { useSessionState } from "../utils/sessionState";
 import { useHandoffNotice } from "../utils/useHandoffNotice";
+import { useOperationPreview } from "../utils/useOperationPreview";
 
 const runCommand =
   inject<(cmd: string, payload: unknown) => Promise<void>>("runCommand")!;
@@ -22,6 +24,22 @@ const cropY = useSessionState("imgCrop.y", "0");
 const cropW = useSessionState("imgCrop.w", "100");
 const cropH = useSessionState("imgCrop.h", "100");
 
+const { previewItems, previewLoading, previewError, refreshPreview } =
+  useOperationPreview();
+
+function previewCrop() {
+  if (!cropInputs.value.length) return;
+  void refreshPreview({
+    kind: "image_crop",
+    input: cropInputs.value[0],
+    crop_type: cropType.value,
+    x: parseInt(cropX.value) || 0,
+    y: parseInt(cropY.value) || 0,
+    w: parseInt(cropW.value) || 100,
+    h: parseInt(cropH.value) || 100,
+  });
+}
+
 async function onPickCropFiles() {
   const paths = await invoke<string[]>("select_files", { filter: "images" });
   if (paths) cropInputs.value = [...cropInputs.value, ...paths];
@@ -30,7 +48,7 @@ async function onPickCropFiles() {
 async function onPickCropSave() {
   const p = await invoke<string | null>("select_save_file", {
     filter: "png",
-    default_name: "cropped.png",
+    defaultName: "cropped.png",
   });
   if (p) cropOutput.value = p;
 }
@@ -131,14 +149,41 @@ async function runCrop() {
 
     <div class="action-bar">
       <div class="muted-text">同一组裁剪参数将应用到列表中的每张图片。</div>
-      <el-button
-        type="primary"
-        :loading="running"
-        :disabled="cropInputs.length === 0"
-        @click="runCrop"
-      >
-        {{ running ? "执行中..." : "开始执行" }}
-      </el-button>
+      <div class="form-row-btns">
+        <el-button
+          :disabled="cropInputs.length === 0"
+          :loading="previewLoading"
+          @click="previewCrop"
+        >
+          预览结果
+        </el-button>
+        <el-button
+          type="primary"
+          :loading="running"
+          :disabled="cropInputs.length === 0"
+          @click="runCrop"
+        >
+          {{ running ? "执行中..." : "开始执行" }}
+        </el-button>
+      </div>
     </div>
+
+    <div v-if="previewError" class="preview-error muted-text">
+      预览失败：{{ previewError }}
+    </div>
+    <OperationPreview
+      :items="previewItems"
+      :loading="previewLoading"
+      title="裁剪结果预览"
+      @refresh="previewCrop"
+    />
   </div>
 </template>
+
+<style scoped>
+.preview-error {
+  margin-top: 8px;
+  font-size: var(--font-xs);
+  color: var(--danger);
+}
+</style>

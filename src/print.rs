@@ -620,3 +620,43 @@ fn image_as_pdf_page(image: &Path, index: &usize) -> Result<PathBuf> {
     fs::write(&out, pdf_bytes)?;
     Ok(out)
 }
+
+/// 为即将被覆盖的文件生成带时间戳的备份路径。
+/// 命名：<stem>.bak-<YYYYMMDD-HHMMSS>.<ext>，避免多次覆盖互相覆盖。
+pub fn backup_path_for(path: &Path, stamp: &str) -> PathBuf {
+    let stem = path
+        .file_stem()
+        .and_then(|value| value.to_str())
+        .unwrap_or("document");
+    let extension = path
+        .extension()
+        .and_then(|value| value.to_str())
+        .unwrap_or("pdf");
+    let name = format!("{stem}.bak-{stamp}.{extension}");
+    path.with_file_name(name)
+}
+
+/// 若目标存在则复制一份备份，返回备份路径；不存在则不做任何操作。
+pub fn backup_existing(path: &Path, stamp: &str) -> std::io::Result<Option<PathBuf>> {
+    if !path.exists() {
+        return Ok(None);
+    }
+    let backup = backup_path_for(path, stamp);
+    std::fs::copy(path, &backup)?;
+    Ok(Some(backup))
+}
+
+/// 创建一个空白 A4 单页 PDF，用作空面板的工作副本。
+pub fn create_blank_pdf(output: &Path) -> Result<()> {
+    use printpdf::{Mm, PdfDocument, PdfPage, PdfSaveOptions, PdfWarnMsg};
+    if let Some(parent) = output.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let mut warnings = Vec::<PdfWarnMsg>::new();
+    let mut document = PdfDocument::new("dhlr-compose-blank");
+    let bytes = document
+        .with_pages(vec![PdfPage::new(Mm(210.0), Mm(297.0), vec![])])
+        .save(&PdfSaveOptions::default(), &mut warnings);
+    std::fs::write(output, bytes)?;
+    Ok(())
+}
