@@ -586,6 +586,17 @@ pub fn compose_items(
     result
 }
 
+/// 生成进程内唯一的临时文件标识，避免并行测试/多次调用时文件名碰撞。
+fn unique_stamp() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    format!("{}-{}", nanos, SEQ.fetch_add(1, Ordering::Relaxed))
+}
+
 fn image_as_pdf_page(image: &Path, index: &usize) -> Result<PathBuf> {
     use printpdf::{Op, PdfDocument, PdfPage, PdfSaveOptions, PdfWarnMsg, RawImage};
     use std::fs;
@@ -613,8 +624,9 @@ fn image_as_pdf_page(image: &Path, index: &usize) -> Result<PathBuf> {
         }],
     )]);
     let out = std::env::temp_dir().join(format!(
-        "dhlr-compose-image-{}-{index}.pdf",
-        std::process::id()
+        "dhlr-compose-image-{}-{}-{index}.pdf",
+        std::process::id(),
+        unique_stamp(),
     ));
     let pdf_bytes = document.save(&PdfSaveOptions::default(), &mut warnings);
     fs::write(&out, pdf_bytes)?;
