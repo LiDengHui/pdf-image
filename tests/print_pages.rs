@@ -200,7 +200,12 @@ fn end_to_end_select_extract_and_render_real_pdf() {
     assert!(height > 800, "portrait page should be taller than wide");
 
     let plan = print_plan(&picked, None, 1);
+    // 打印计划的生成是平台相关的：macOS/Windows 有系统打印工具，
+    // 其他平台（如 Linux CI runner）有意返回空计划表示不支持打印。
+    #[cfg(any(target_os = "macos", windows))]
     assert!(!plan.program.is_empty());
+    #[cfg(not(any(target_os = "macos", windows)))]
+    assert!(plan.program.is_empty());
 }
 
 #[test]
