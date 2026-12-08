@@ -56,13 +56,17 @@ jobs:
       - name: Collect macOS artifacts
         run: |
           mkdir -p artifacts
-          # 交叉编译时产物在 target/<triple>/release/bundle/dmg/，
-          # 原生架构（target 与 host 相同）时在 target/release/bundle/dmg/
-          SRC="src-tauri/target/${{ matrix.target }}/release/bundle/dmg"
-          if [ ! -d "$SRC" ]; then
-            SRC="src-tauri/target/release/bundle/dmg"
+          echo "=== 查找 dmg 产物 ==="
+          find src-tauri/target -name '*.dmg' -type f -print 2>/dev/null | head -20
+          DMG=$(find src-tauri/target -name '*.dmg' -type f -print 2>/dev/null | head -1)
+          if [ -z "$DMG" ]; then
+            echo "未找到任何 .dmg 产物"
+            echo "=== bundle 目录结构 ==="
+            find src-tauri/target -type d -name 'bundle' -exec sh -c 'echo "--- $1"; ls -la "$1"' _ {} \; 2>/dev/null
+            exit 1
           fi
-          cp "$SRC"/*.dmg artifacts/
+          cp "$DMG" artifacts/
+          echo "已复制: $DMG"
 
       - name: Upload macOS artifact
         uses: actions/upload-artifact@v4
@@ -106,7 +110,15 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path artifacts | Out-Null
-          Copy-Item src-tauri/target/release/bundle/nsis/*-setup.exe artifacts/
+          Write-Host "=== 查找 exe 安装包 ==="
+          $exes = Get-ChildItem -Path src-tauri/target -Recurse -Filter '*-setup.exe' -File -ErrorAction SilentlyContinue
+          $exes | ForEach-Object { Write-Host $_.FullName }
+          if (-not $exes) {
+            Write-Host "未找到 *-setup.exe，列出所有 exe："
+            Get-ChildItem -Path src-tauri/target -Recurse -Filter '*.exe' -File -ErrorAction SilentlyContinue | Select-Object -First 20 | ForEach-Object { Write-Host $_.FullName }
+            exit 1
+          }
+          Copy-Item $exes[0].FullName artifacts/
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
