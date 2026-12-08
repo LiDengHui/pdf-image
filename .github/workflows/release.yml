@@ -56,7 +56,13 @@ jobs:
       - name: Collect macOS artifacts
         run: |
           mkdir -p artifacts
-          cp src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg artifacts/
+          # 交叉编译时产物在 target/<triple>/release/bundle/dmg/，
+          # 原生架构（target 与 host 相同）时在 target/release/bundle/dmg/
+          SRC="src-tauri/target/${{ matrix.target }}/release/bundle/dmg"
+          if [ ! -d "$SRC" ]; then
+            SRC="src-tauri/target/release/bundle/dmg"
+          fi
+          cp "$SRC"/*.dmg artifacts/
 
       - name: Upload macOS artifact
         uses: actions/upload-artifact@v4

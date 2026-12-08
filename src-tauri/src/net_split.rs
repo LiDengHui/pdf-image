@@ -678,7 +678,7 @@ fn build_apply_script(wired: &NetAdapterInfo, wifi: &NetAdapterInfo, planned: &[
 }
 
 #[cfg(windows)]
-fn build_restore_script(snapshot: &ApplySnapshot) -> ActionScript {
+fn build_restore_script(snapshot: &ApplySnapshot) -> Result<ActionScript, String> {
     let mut body = String::new();
     let mut commands = Vec::new();
     body.push_str(&route_snapshot_body("before"));
@@ -722,7 +722,7 @@ fn build_restore_script(snapshot: &ApplySnapshot) -> ActionScript {
     ));
     body.push_str(&route_snapshot_body("after"));
     body.push_str("\n$data = @{ before = $before; after = $after }");
-    ActionScript { body, commands }
+    Ok(ActionScript { body, commands })
 }
 
 #[cfg(windows)]
