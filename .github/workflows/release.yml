@@ -51,7 +51,7 @@ jobs:
         run: rustup target add ${{ matrix.target }}
 
       - name: Build Tauri app (macOS ${{ matrix.arch }})
-        run: pnpm tauri build --target ${{ matrix.target }}
+        run: pnpm tauri build --target ${{ matrix.target }} --bundles dmg
 
       - name: Collect macOS artifacts
         run: |
@@ -104,7 +104,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build Tauri app (Windows)
-        run: pnpm tauri build
+        run: pnpm tauri build --bundles nsis
 
       - name: Collect Windows artifacts
         shell: pwsh
