@@ -57,12 +57,12 @@ jobs:
         run: |
           mkdir -p artifacts
           echo "=== 查找 dmg 产物 ==="
-          find src-tauri/target -name '*.dmg' -type f -print 2>/dev/null | head -20
-          DMG=$(find src-tauri/target -name '*.dmg' -type f -print 2>/dev/null | head -1)
+          find target -name '*.dmg' -type f -print 2>/dev/null | head -20
+          DMG=$(find target -name '*.dmg' -type f -print 2>/dev/null | head -1)
           if [ -z "$DMG" ]; then
             echo "未找到任何 .dmg 产物"
             echo "=== bundle 目录结构 ==="
-            find src-tauri/target -type d -name 'bundle' -exec sh -c 'echo "--- $1"; ls -la "$1"' _ {} \; 2>/dev/null
+            find target -type d -name 'bundle' -exec sh -c 'echo "--- $1"; ls -la "$1"' _ {} \; 2>/dev/null
             exit 1
           fi
           cp "$DMG" artifacts/
@@ -111,11 +111,11 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path artifacts | Out-Null
           Write-Host "=== 查找 exe 安装包 ==="
-          $exes = Get-ChildItem -Path src-tauri/target -Recurse -Filter '*-setup.exe' -File -ErrorAction SilentlyContinue
+          $exes = Get-ChildItem -Path target -Recurse -Filter '*-setup.exe' -File -ErrorAction SilentlyContinue
           $exes | ForEach-Object { Write-Host $_.FullName }
           if (-not $exes) {
             Write-Host "未找到 *-setup.exe，列出所有 exe："
-            Get-ChildItem -Path src-tauri/target -Recurse -Filter '*.exe' -File -ErrorAction SilentlyContinue | Select-Object -First 20 | ForEach-Object { Write-Host $_.FullName }
+            Get-ChildItem -Path target -Recurse -Filter '*.exe' -File -ErrorAction SilentlyContinue | Select-Object -First 20 | ForEach-Object { Write-Host $_.FullName }
             exit 1
           }
           Copy-Item $exes[0].FullName artifacts/

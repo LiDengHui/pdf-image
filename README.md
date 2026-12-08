@@ -125,11 +125,11 @@ Build standalone GUI executable (Tauri):
 pnpm tauri build
 ```
 
-Release output (under `src-tauri/target/release/`):
+Release output (under `target/release/`):
 
-- Windows: `dhlr-tauri.exe`, plus NSIS installer under `src-tauri/target/release/bundle/nsis/`.
-- macOS: `dhlr-tauri`, plus `dhlr.app` and a `.dmg` installer under `src-tauri/target/release/bundle/dmg/`.
-- Linux: `dhlr-tauri`, plus available distribution bundles under `src-tauri/target/release/bundle/`.
+- Windows: `dhlr-tauri.exe`, plus NSIS installer under `target/release/bundle/nsis/`.
+- macOS: `dhlr-tauri`, plus `dhlr.app` and a `.dmg` installer under `target/release/bundle/dmg/`.
+- Linux: `dhlr-tauri`, plus available distribution bundles under `target/release/bundle/`.
 
 Pre-built installers for macOS (Apple Silicon + Intel `.dmg`) and Windows (`.exe`) are published on the [Releases page](https://github.com/LiDengHui/pdf-image/releases). The installers are unsigned: on macOS, right-click the app → Open (or run `xattr -cr /Applications/dhlr.app`); on Windows, click "More info → Run anyway" if SmartScreen warns.
 
