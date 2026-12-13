@@ -130,7 +130,7 @@ const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 <style scoped>
 .sidebar-body {
-  padding: 8px 10px 16px;
+  padding: 8px 12px 16px;
   overflow-y: auto;
 }
 .home-item {
@@ -139,13 +139,15 @@ const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 .sidebar-search {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   width: 100%;
-  padding: 6px 10px;
-  margin-bottom: 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--canvas);
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-sm);
+  background: var(--form-fill);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   color: var(--muted);
   font-size: 12.5px;
   cursor: pointer;
@@ -164,8 +166,8 @@ const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 .sidebar-search kbd {
   font-family: inherit;
   font-size: 10.5px;
-  padding: 1px 5px;
-  border-radius: 4px;
+  padding: 4px 8px;
+  border-radius: var(--radius-xs);
   background: var(--surface-subtle);
   border: 1px solid var(--border);
 }
@@ -176,7 +178,7 @@ const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 6px 10px 4px;
+  padding: 8px 12px 4px;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -190,12 +192,12 @@ const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 12px;
   width: 100%;
   height: 28px;
-  padding: 0 10px;
+  padding: 0 12px;
   border: none;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text);
   font-size: 13px;
@@ -206,13 +208,11 @@ const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
     color 0.12s ease;
 }
 .nav-item:hover {
-  background: rgba(0, 0, 0, 0.045);
-}
-:root[data-theme="dark"] .nav-item:hover {
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--nav-hover);
 }
 .nav-item.active {
-  background: var(--accent-soft);
+  background: var(--nav-active);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
   color: var(--accent);
   font-weight: 600;
 }
@@ -233,8 +233,8 @@ const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 }
 .nav-star {
   display: inline-flex;
-  padding: 2px;
-  border-radius: 4px;
+  padding: 4px;
+  border-radius: var(--radius-xs);
   color: var(--faint);
   opacity: 0;
   transition:
@@ -248,5 +248,12 @@ const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 }
 .nav-star.on {
   color: #e8a33d;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .sidebar-search {
+    background: var(--gray-50);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 </style>

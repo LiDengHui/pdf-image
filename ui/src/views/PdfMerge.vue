@@ -70,7 +70,7 @@ function runMerge() {
         <el-button @click="mergeInputs = []">清空</el-button>
       </div>
       <SortableFileList v-model="mergeInputs" />
-      <el-form label-width="80px" style="margin-top: 12px">
+      <el-form label-width="80px" style="margin-top: var(--space-3)">
         <el-form-item label="输出 PDF">
           <el-input
             v-model="mergeOutput"
@@ -79,7 +79,7 @@ function runMerge() {
           />
           <el-button
             :disabled="running"
-            style="margin-left: 8px"
+            style="margin-left: var(--space-2)"
             @click="onPickMergeSave"
           >
             保存为
@@ -118,7 +118,7 @@ function runMerge() {
 
 <style scoped>
 .preview-error {
-  margin-top: 8px;
+  margin-top: var(--space-2);
   font-size: var(--font-xs);
   color: var(--danger);
 }

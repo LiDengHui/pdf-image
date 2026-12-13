@@ -97,7 +97,7 @@ export const TAURI_MOCK = `
         return state.outputs[cmd] || ('/tmp/mock-' + cmd + '-out.' + (cmd === 'pdf2image' || cmd === 'image_merge' || cmd === 'image_crop' ? 'png' : 'pdf'));
       // 系统类
       case 'schedule_load':
-        return { enabled: false, startTime: '09:00', endTime: '18:00', label: '' };
+        return { enabled: false, workdays_only: false, items: [] };
       case 'schedule_save':
         return null;
       case 'schedule_test':

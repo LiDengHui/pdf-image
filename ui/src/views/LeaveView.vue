@@ -511,7 +511,9 @@ onBeforeUnmount(() => {
             <el-radio-button value="day">天</el-radio-button>
             <el-radio-button value="hour">小时</el-radio-button>
           </el-radio-group>
-          <span class="muted-text" style="margin-left: 16px">每天折算</span>
+          <span class="muted-text" style="margin-left: var(--space-4)"
+            >每天折算</span
+          >
           <el-input-number
             v-model="cfg.hours_per_day"
             :min="0.5"
@@ -530,7 +532,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <el-table :data="KINDS" style="margin-top: 4px">
+      <el-table :data="KINDS" style="margin-top: var(--space-1)">
         <el-table-column label="假期类型" width="110">
           <template #default="{ row }">{{ row.label }}</template>
         </el-table-column>
@@ -588,7 +590,7 @@ onBeforeUnmount(() => {
         </el-table-column>
       </el-table>
 
-      <div class="muted-text" style="margin-top: 8px">
+      <div class="muted-text" style="margin-top: var(--space-2)">
         额度统一按小时存储，切换「天 / 小时」只影响输入与显示；剩余 = 总额度 −
         已使用（仅统计当前年度）。 额度未填写时按 0
         计，剩余会显示为负数，填上总额度即恢复正常。
@@ -621,7 +623,7 @@ onBeforeUnmount(() => {
         :placeholder="PASTE_SAMPLE"
         spellcheck="false"
       />
-      <div class="action-bar" style="margin-top: 8px">
+      <div class="action-bar" style="margin-top: var(--space-2)">
         <span class="muted-text">
           {{
             parsed.length
@@ -656,7 +658,11 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <el-table v-if="parsed.length" :data="parsed" style="margin-top: 8px">
+      <el-table
+        v-if="parsed.length"
+        :data="parsed"
+        style="margin-top: var(--space-2)"
+      >
         <el-table-column label="处理" width="90">
           <template #default="{ $index }">
             <el-tag
@@ -721,7 +727,7 @@ onBeforeUnmount(() => {
             placeholder="开始"
             style="width: 130px"
           />
-          <span class="muted-text" style="margin: 0 8px">至</span>
+          <span class="muted-text" style="margin: 0 var(--space-2)">至</span>
           <el-time-picker
             v-model="form.end"
             value-format="HH:mm"
@@ -732,7 +738,7 @@ onBeforeUnmount(() => {
           <span
             v-if="formSpan !== null"
             class="muted-text"
-            style="margin-left: 12px"
+            style="margin-left: var(--space-3)"
           >
             跨度 {{ formSpan }} 小时
           </span>
@@ -749,12 +755,12 @@ onBeforeUnmount(() => {
           <el-radio-group
             v-model="form.unit"
             size="small"
-            style="margin-left: 8px"
+            style="margin-left: var(--space-2)"
           >
             <el-radio-button value="hour">小时</el-radio-button>
             <el-radio-button value="day">天</el-radio-button>
           </el-radio-group>
-          <span class="muted-text" style="margin-left: 12px">
+          <span class="muted-text" style="margin-left: var(--space-3)">
             = {{ round2(toHours(Number(form.duration), form.unit)) }} 小时
           </span>
         </el-form-item>

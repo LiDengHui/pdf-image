@@ -71,7 +71,7 @@ async function runConvert() {
         <el-button @click="mdInputs = []">清空</el-button>
       </div>
       <SortableFileList v-model="mdInputs" />
-      <el-form label-width="80px" style="margin-top: 12px">
+      <el-form label-width="80px" style="margin-top: var(--space-3)">
         <el-form-item label="输出文件">
           <el-input
             v-model="mdOutput"
@@ -80,7 +80,7 @@ async function runConvert() {
           />
           <el-button
             :disabled="running"
-            style="margin-left: 8px"
+            style="margin-left: var(--space-2)"
             @click="onPickOutputFile"
           >
             选择文件

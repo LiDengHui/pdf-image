@@ -512,7 +512,11 @@ onMounted(async () => {
           跃点 50，分流路由优先）。网关与网卡参数在应用时从本机实时读取。
         </template>
       </div>
-      <el-table :data="rules" size="small" style="margin-bottom: 12px">
+      <el-table
+        :data="rules"
+        size="small"
+        style="margin-bottom: var(--space-3)"
+      >
         <el-table-column type="index" label="#" width="50" />
         <el-table-column
           prop="prefix"
@@ -551,7 +555,7 @@ onMounted(async () => {
         size="small"
         type="primary"
         plain
-        style="margin-bottom: 12px"
+        style="margin-bottom: var(--space-3)"
         @click="openAddRule"
       >
         添加规则
@@ -590,7 +594,7 @@ onMounted(async () => {
         :title="check.message"
         :closable="false"
         show-icon
-        style="margin-bottom: 12px"
+        style="margin-bottom: var(--space-3)"
       />
       <el-button
         type="primary"
@@ -608,7 +612,11 @@ onMounted(async () => {
       <div class="card-hint">
         两块网卡处于同一网段。任选一种方案处理后，回到上方重新检测并应用：
       </div>
-      <el-alert type="info" :closable="false" style="margin-bottom: 12px">
+      <el-alert
+        type="info"
+        :closable="false"
+        style="margin-bottom: var(--space-3)"
+      >
         <template #title>
           方案①：修改 WiFi 侧路由器 DHCP 网段（如改为
           192.168.2.1/24），让两块网卡处在不同网段，然后重连 WiFi。
@@ -639,7 +647,7 @@ onMounted(async () => {
           <el-button
             type="primary"
             :loading="settingIp"
-            style="margin-left: 8px"
+            style="margin-left: var(--space-2)"
             @click="applyStaticIp"
           >
             设置静态 IP
@@ -681,7 +689,7 @@ onMounted(async () => {
         {{ showAudit ? "收起审计日志" : "查看审计日志" }}
       </el-button>
       <template v-if="showAudit">
-        <div v-loading="auditLoading" style="margin-top: 8px">
+        <div v-loading="auditLoading" style="margin-top: var(--space-2)">
           <el-table v-if="audit.length" :data="audit" size="small">
             <el-table-column prop="time" label="时间" width="150" />
             <el-table-column prop="op" label="操作" width="90" />

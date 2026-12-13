@@ -167,6 +167,9 @@ test("跨面板拖拽复制页面：左不变、右增加", async ({ page }) => 
   });
   await page.mouse.up();
 
+  await expect(page.locator(".page-flight")).toHaveCount(1);
+  await expect(page.locator(".page-flight")).toHaveCount(0);
+
   // 左侧页数不变，右侧从 2 变 3
   await expect(
     page.locator(".doc-panel[data-panel='0'] .virtual-row"),

@@ -203,12 +203,16 @@ async function clearFinished() {
   transform: translateX(-50%);
   width: min(760px, calc(100vw - 48px));
   z-index: 60;
-  border-radius: 12px;
-  background: var(--surface-glass);
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-md);
+  border-radius: var(--radius-md);
+  background:
+    var(--glass-fill) padding-box,
+    var(--core-edge) border-box;
+  backdrop-filter: saturate(165%) blur(22px);
+  -webkit-backdrop-filter: saturate(165%) blur(22px);
+  border: 1px solid transparent;
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    var(--glass-shadow);
   overflow: hidden;
 }
 .activity-summary {
@@ -216,7 +220,7 @@ async function clearFinished() {
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 9px 14px;
+  padding: 12px 16px;
   border: none;
   background: transparent;
   cursor: pointer;
@@ -252,8 +256,8 @@ async function clearFinished() {
 .activity-stop {
   color: var(--danger);
   font-size: 12px;
-  padding: 1px 8px;
-  border-radius: 999px;
+  padding: 4px 8px;
+  border-radius: var(--radius-pill);
   background: var(--danger-soft);
   flex-shrink: 0;
 }
@@ -268,14 +272,14 @@ async function clearFinished() {
 .activity-detail {
   max-height: 320px;
   overflow-y: auto;
-  padding: 4px 14px 12px;
+  padding: 4px 16px 12px;
   border-top: 1px solid var(--border);
 }
 .task-list-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 0 2px;
+  padding: 8px 0 4px;
 }
 .task-list-title {
   font-size: 11px;
@@ -288,7 +292,7 @@ async function clearFinished() {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 7px 0;
+  padding: 8px 0;
   border-top: 1px solid var(--border-subtle);
 }
 .task-row:first-of-type {
@@ -296,7 +300,7 @@ async function clearFinished() {
 }
 .task-icon {
   font-size: 14px;
-  margin-top: 1px;
+  margin-top: 0;
   flex-shrink: 0;
 }
 .task-cancelled .task-icon {
@@ -329,7 +333,7 @@ async function clearFinished() {
 }
 .task-actions {
   display: flex;
-  gap: 2px;
+  gap: 4px;
   flex-shrink: 0;
   opacity: 0;
   transition: opacity 0.12s ease;
@@ -366,5 +370,26 @@ async function clearFinished() {
 .activity-slide-leave-to {
   opacity: 0;
   transform: translateY(4px);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .activity-bar {
+    background: var(--gray-50);
+    border-color: var(--border);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+  .activity-slide-enter-active,
+  .activity-slide-leave-active {
+    transition: opacity 0.16s ease;
+  }
+  .activity-slide-enter-from,
+  .activity-slide-leave-to {
+    transform: none;
+  }
 }
 </style>

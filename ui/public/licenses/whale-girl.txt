@@ -1,0 +1,21 @@
+Whale Girl artwork notice / 鲸鱼娘素材许可说明
+
+Asset: whale-girl.webp (1077 × 2048)
+Source file: maid-atelier/assets/maid-atelier-maid-right-v7.webp
+Source repository: https://github.com/small-tailqwq/dsh-deep-whale
+Source license notice: https://github.com/small-tailqwq/dsh-deep-whale/blob/main/maid-atelier/NOTICE
+
+Artwork license: Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)
+License text: https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
+
+This artwork is for non-commercial use only. Attribution must be preserved and derivative artwork must be shared under the same license. Commercial distribution requires separate permission from the rights holders or replacement of this asset.
+
+Attribution chain / 完整署名链:
+1. 上善 — original whale-girl character design / 鲸鱼娘角色原设
+   https://www.pixiv.net/users/62155430
+2. ZipZipPipe — maid whale-girl redesign with DeepSeek elements / 加入 DeepSeek 元素的女仆鲸鱼娘二创
+   https://www.pixiv.net/users/18604994
+3. Small-tailqwq — DeepSeek-element derivative used by maid-atelier / DeepSeek 元素三创
+   https://github.com/small-tailqwq/dsh-deep-whale
+
+The image content is unmodified. The application only changes its displayed size and opacity. Software code is not relicensed by this artwork notice; artwork and embedded or transformed copies remain under CC BY-NC-SA 4.0.

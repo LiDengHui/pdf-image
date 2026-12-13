@@ -102,7 +102,7 @@ async function runCrop() {
         <el-button @click="cropInputs = []">清空</el-button>
       </div>
       <SortableFileList v-model="cropInputs" />
-      <el-form label-width="80px" style="margin-top: 12px">
+      <el-form label-width="80px" style="margin-top: var(--space-3)">
         <el-form-item label="输出图片">
           <el-input
             v-model="cropOutput"
@@ -111,7 +111,7 @@ async function runCrop() {
           />
           <el-button
             :disabled="running"
-            style="margin-left: 8px"
+            style="margin-left: var(--space-2)"
             @click="onPickCropSave"
           >
             保存为

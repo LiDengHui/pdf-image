@@ -133,7 +133,7 @@ async function killSelected() {
             type="primary"
             :icon="Search"
             :loading="loading"
-            style="margin-left: 8px"
+            style="margin-left: var(--space-2)"
             @click="search"
           >
             查询
@@ -141,7 +141,7 @@ async function killSelected() {
           <el-button
             v-if="searched"
             :icon="Refresh"
-            style="margin-left: 8px"
+            style="margin-left: var(--space-2)"
             @click="search"
           >
             刷新

@@ -96,7 +96,7 @@ function run() {
           />
           <el-button
             :disabled="running"
-            style="margin-left: 8px"
+            style="margin-left: var(--space-2)"
             @click="pickSave"
           >
             保存为

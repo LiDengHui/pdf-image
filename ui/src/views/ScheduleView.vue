@@ -135,7 +135,11 @@ onBeforeUnmount(() => {
         到点会弹出系统通知与应用内通知。提醒点可增删、改时间与文案。
       </div>
 
-      <el-alert type="warning" :closable="false" style="margin-bottom: 12px">
+      <el-alert
+        type="warning"
+        :closable="false"
+        style="margin-bottom: var(--space-3)"
+      >
         提醒由后台定时引擎触发，需要应用保持运行（可最小化，但请勿完全退出）。
         安装版应用会弹出系统通知；开发模式下系统通知可能受系统限制，应用内提醒不受影响。
       </el-alert>
@@ -148,7 +152,10 @@ onBeforeUnmount(() => {
             inactive-text="已停用"
             inline-prompt
           />
-          <el-radio-group v-model="cfg.workdays_only" style="margin-left: 16px">
+          <el-radio-group
+            v-model="cfg.workdays_only"
+            style="margin-left: var(--space-4)"
+          >
             <el-radio-button :value="false">每天</el-radio-button>
             <el-radio-button :value="true"
               >仅工作日（周一~周五）</el-radio-button
@@ -173,7 +180,7 @@ onBeforeUnmount(() => {
 
       <el-table
         :data="cfg.items"
-        style="margin-top: 4px"
+        style="margin-top: var(--space-1)"
         empty-text="暂无提醒点，点击“新增提醒”添加"
       >
         <el-table-column label="时间" width="180">
@@ -218,7 +225,7 @@ onBeforeUnmount(() => {
         </el-table-column>
       </el-table>
 
-      <div class="muted-text" style="margin-top: 8px">
+      <div class="muted-text" style="margin-top: var(--space-2)">
         应用在提醒时间之后（如 09:00
         后才打开）不会补发当天错过的提醒；次日自动恢复。
       </div>

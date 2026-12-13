@@ -439,7 +439,7 @@ onBeforeUnmount(() => {
           >重新载入</el-button
         >
       </div>
-      <el-form inline label-width="auto" style="margin-top: 8px">
+      <el-form inline label-width="auto" style="margin-top: var(--space-2)">
         <el-form-item label="打印机">
           <el-select
             v-model="printer"
@@ -609,7 +609,7 @@ onBeforeUnmount(() => {
 .toolbar {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 .file-name {
   flex: 1;
@@ -662,7 +662,7 @@ onBeforeUnmount(() => {
 }
 .list-actions {
   display: flex;
-  gap: 2px;
+  gap: 4px;
 }
 .thumb-grid {
   flex: 1;
@@ -676,7 +676,7 @@ onBeforeUnmount(() => {
 .thumb-window {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
   align-content: start;
 }
 .preview-pane {

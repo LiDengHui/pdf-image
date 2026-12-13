@@ -26,6 +26,7 @@ import type {
   PanelPage,
 } from "../components/VirtualPageList.vue";
 import { useSessionState } from "../utils/sessionState";
+import { flyPageBetween } from "../utils/motion";
 
 interface FileSignature {
   mtime: number;
@@ -234,6 +235,12 @@ const previewSrc = ref("");
 const previewLabel = ref("");
 const previewLoading = ref(false);
 const previewZoom = ref(1);
+const previewZoomPercent = computed({
+  get: () => Math.round(previewZoom.value * 100),
+  set: (value: number) => {
+    previewZoom.value = Math.min(3, Math.max(1, value / 100));
+  },
+});
 const previewBox = ref<HTMLDivElement | null>(null);
 const previewVisible = ref(false);
 
@@ -821,6 +828,19 @@ function onPointerMove(event: PointerEvent) {
 async function onPointerUp() {
   const drag = dragState.value;
   const target = dropTarget.value;
+  const flightSource = drag?.active
+    ? document.querySelector<HTMLElement>(
+        `.virtual-row[data-doc="${drag.fromDoc}"][data-index="${drag.fromIndex}"] .thumb-canvas`,
+      )
+    : null;
+  const flightTarget = target
+    ? document.querySelector<HTMLElement>(
+        `.virtual-row[data-doc="${target.doc}"][data-index="${target.index}"] .thumb-canvas`,
+      ) ||
+      document.querySelector<HTMLElement>(
+        `.doc-panel[data-panel="${target.doc}"] .virtual-viewport`,
+      )
+    : null;
   dragState.value = null;
   dropTarget.value = null;
   ghost.value = null;
@@ -880,6 +900,7 @@ async function onPointerUp() {
   docs.value = next;
 
   if (sameDoc) clearSelection(target.doc);
+  else flyPageBetween(flightSource, flightTarget);
   ElMessage.success(
     `已插入 ${copies.length} 页到${target.doc === 0 ? "左" : "右"}文档第 ${target.index + 1} 页位置`,
   );
@@ -1153,7 +1174,13 @@ onBeforeUnmount(() => {
       </template>
     </el-dialog>
 
-    <el-dialog v-model="previewVisible" width="70%" top="4vh">
+    <el-dialog
+      v-model="previewVisible"
+      class="liquid-preview-dialog"
+      transition="liquid-preview"
+      width="70%"
+      top="4vh"
+    >
       <template #header>{{ previewLabel }}</template>
       <div class="preview-nav">
         <el-button
@@ -1162,7 +1189,18 @@ onBeforeUnmount(() => {
           :disabled="previewZoom <= 1"
           @click="zoom(-0.25)"
         />
-        <span class="muted-text">{{ Math.round(previewZoom * 100) }}%</span>
+        <input
+          v-model.number="previewZoomPercent"
+          class="preview-zoom-slider"
+          type="range"
+          min="100"
+          max="300"
+          step="25"
+          aria-label="预览缩放比例"
+        />
+        <span class="muted-text preview-zoom-value"
+          >{{ previewZoomPercent }}%</span
+        >
         <el-button
           text
           :icon="ZoomIn"
@@ -1186,7 +1224,7 @@ onBeforeUnmount(() => {
 .compose-page {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   flex: 1;
   min-height: 0;
 }
@@ -1201,7 +1239,7 @@ onBeforeUnmount(() => {
 .toolbar-status {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 .toolbar-title {
@@ -1216,7 +1254,7 @@ onBeforeUnmount(() => {
 .save-status {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: var(--font-xs);
   color: var(--accent);
   font-weight: 600;
@@ -1243,8 +1281,8 @@ onBeforeUnmount(() => {
   font-size: var(--font-xs);
   color: var(--warning);
   background: var(--warning-soft);
-  padding: 2px 8px;
-  border-radius: 999px;
+  padding: 4px 8px;
+  border-radius: var(--radius-pill);
   font-weight: 600;
 }
 .drop-legend {
@@ -1252,7 +1290,7 @@ onBeforeUnmount(() => {
   font-size: var(--font-xs);
   color: var(--accent);
   background: var(--accent-soft);
-  padding: 5px 12px;
+  padding: 8px 12px;
   border-radius: var(--radius-md);
   text-align: center;
 }
@@ -1269,33 +1307,74 @@ onBeforeUnmount(() => {
 .temp-badge {
   color: var(--accent);
   background: var(--accent-soft);
-  padding: 2px 8px;
-  border-radius: 999px;
+  padding: 4px 8px;
+  border-radius: var(--radius-pill);
   font-weight: 600;
   flex-shrink: 0;
 }
 .doc-row {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
   flex: 1;
   min-height: 0;
 }
+.doc-row::before {
+  content: "";
+  position: absolute;
+  inset: 6% -2% -2%;
+  z-index: 0;
+  background: var(--core-light);
+  filter: blur(46px);
+  pointer-events: none;
+}
 .doc-panel {
   position: relative;
+  z-index: 1;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background: var(--canvas);
+  background:
+    var(--glass-fill) padding-box,
+    var(--core-edge) border-box;
+  backdrop-filter: saturate(155%) blur(24px);
+  -webkit-backdrop-filter: saturate(155%) blur(24px);
+  border: 1px solid transparent;
   border-radius: var(--radius-lg);
-  box-shadow: var(--elevation-1);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    var(--glass-shadow);
   overflow: hidden;
   transition:
     box-shadow 0.12s ease,
     outline-color 0.12s ease;
   outline: 2px solid transparent;
   outline-offset: -2px;
+}
+.doc-panel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle at 12% 0%,
+    rgba(255, 255, 255, 0.58),
+    transparent 38%,
+    rgba(126, 159, 223, 0.16) 76%,
+    rgba(183, 144, 218, 0.2)
+  );
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+}
+.doc-head,
+.virtual-root {
+  position: relative;
+  z-index: 1;
 }
 .float-actions {
   position: absolute;
@@ -1304,20 +1383,20 @@ onBeforeUnmount(() => {
   z-index: 40;
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 4px 6px;
+  gap: 4px;
+  padding: 4px 8px;
   border-radius: var(--radius-lg);
-  background: var(--surface-glass);
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  border: 1px solid var(--border);
-  box-shadow: var(--elevation-3);
+  background: var(--glass-fill);
+  backdrop-filter: saturate(165%) blur(22px);
+  -webkit-backdrop-filter: saturate(165%) blur(22px);
+  border: 1px solid var(--glass-highlight);
+  box-shadow: var(--glass-shadow);
 }
 .float-count {
   font-size: var(--font-xs);
   font-weight: 600;
   color: var(--accent);
-  padding: 0 6px;
+  padding: 0 8px;
   font-variant-numeric: tabular-nums;
 }
 .doc-panel.doc-drop {
@@ -1327,9 +1406,10 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   flex-shrink: 0;
-  padding: 10px 12px;
+  padding: 12px;
+  background: var(--core-head);
   border-bottom: 1px solid var(--border-subtle);
 }
 .doc-head-title {
@@ -1345,8 +1425,8 @@ onBeforeUnmount(() => {
   font-weight: 600;
   color: var(--accent);
   background: var(--accent-soft);
-  padding: 2px 7px;
-  border-radius: 999px;
+  padding: 4px 8px;
+  border-radius: var(--radius-pill);
 }
 .file-name {
   min-width: 0;
@@ -1372,8 +1452,8 @@ onBeforeUnmount(() => {
   font-weight: 600;
   color: var(--warning);
   background: var(--warning-soft);
-  padding: 2px 8px;
-  border-radius: 999px;
+  padding: 4px 8px;
+  border-radius: var(--radius-pill);
 }
 @media (max-width: 900px) {
   .doc-row {
@@ -1386,7 +1466,7 @@ onBeforeUnmount(() => {
   z-index: 5000;
   pointer-events: none;
   transform: translate(12px, 12px);
-  padding: 6px 10px;
+  padding: 8px 12px;
   border-radius: var(--radius-md);
   background: var(--canvas);
   border: 1px solid var(--accent);
@@ -1401,14 +1481,14 @@ onBeforeUnmount(() => {
 }
 .undo-bar {
   position: fixed;
-  bottom: 88px;
+  bottom: var(--layout-bottom-safe);
   left: 50%;
   transform: translateX(-50%);
   z-index: 4000;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 14px;
+  padding: 8px 16px;
   border-radius: var(--radius-lg);
   background: var(--canvas);
   border: 1px solid var(--border);
@@ -1423,7 +1503,29 @@ onBeforeUnmount(() => {
   gap: 4px;
   margin-bottom: 8px;
 }
+.preview-zoom-value {
+  min-width: 42px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .doc-panel,
+  .float-actions {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .doc-panel,
+  .float-actions {
+    background: var(--gray-50);
+    border-color: var(--border);
+  }
+  .doc-row::before,
+  .doc-panel::after {
+    display: none;
+  }
+}
 .preview-canvas {
+  min-height: 160px;
   max-height: 72vh;
   overflow: auto;
   display: flex;
@@ -1450,7 +1552,7 @@ onBeforeUnmount(() => {
   align-items: flex-start;
   gap: 4px;
   width: 100%;
-  padding: 12px 14px;
+  padding: 16px;
   text-align: left;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);

@@ -28,6 +28,7 @@ import { chrome, isMac } from "./utils/platform";
 import { setActiveFileDrop } from "./utils/fileDrop";
 import { describeCommand } from "./utils/describe";
 import { recordRecent } from "./utils/favorites";
+import whaleGirlBackground from "./assets/whale-girl.webp";
 
 export interface ProgressPayload {
   stage: string;
@@ -141,7 +142,17 @@ onMounted(() => {
 
 <template>
   <el-config-provider :locale="zhCn" size="small" :z-index="3000">
-    <div class="app">
+    <div class="app app-shell">
+      <div class="app-boot-light" aria-hidden="true"></div>
+      <img
+        class="app-background-character"
+        :src="whaleGirlBackground"
+        width="1077"
+        height="2048"
+        alt=""
+        aria-hidden="true"
+        decoding="async"
+      />
       <header
         class="app-titlebar"
         :class="`titlebar-${chrome}`"

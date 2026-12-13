@@ -123,7 +123,7 @@ function onDblClick() {
   font-size: var(--font-xs);
   color: #fff;
   background: rgba(0, 0, 0, 0.45);
-  padding: 2px 0;
+  padding: 4px 0;
   text-align: center;
 }
 .thumb-label {

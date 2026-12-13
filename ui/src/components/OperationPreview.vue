@@ -136,7 +136,7 @@ function onZoom(delta: number) {
 .preview-head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   font-weight: 600;
 }
 .preview-count {
@@ -151,7 +151,7 @@ function onZoom(delta: number) {
 .preview-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 10px;
+  gap: 12px;
   max-height: 340px;
   overflow-y: auto;
 }
@@ -159,10 +159,10 @@ function onZoom(delta: number) {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 6px;
-  border: 1px solid var(--border);
+  padding: 8px;
+  border: 1px solid var(--glass-edge);
   border-radius: var(--radius-md);
-  background: var(--canvas);
+  background: var(--form-fill);
   cursor: pointer;
   text-align: left;
   transition: border-color 0.12s ease;
@@ -199,7 +199,7 @@ function onZoom(delta: number) {
   font-size: var(--font-xs);
   color: #fff;
   background: rgba(0, 0, 0, 0.55);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 .preview-label {
   font-size: var(--font-xs);
@@ -217,7 +217,7 @@ function onZoom(delta: number) {
 .dialog-tools {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: var(--font-xs);
 }
 .dialog-canvas {
@@ -234,5 +234,10 @@ function onZoom(delta: number) {
   max-height: 90%;
   object-fit: contain;
   transition: transform 0.15s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dialog-canvas img {
+    transition: none;
+  }
 }
 </style>

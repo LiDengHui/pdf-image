@@ -298,14 +298,14 @@ onBeforeUnmount(() => {
 .jump-bar {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-shrink: 0;
   padding: 4px 8px 0;
   font-size: var(--font-xs);
 }
 .jump-bar input {
   width: 72px;
-  padding: 2px 6px;
+  padding: 4px 8px;
   font-size: var(--font-xs);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -318,7 +318,7 @@ onBeforeUnmount(() => {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 6px;
+  padding: 8px;
   background: var(--surface-subtle);
   container-type: inline-size;
 }
@@ -364,14 +364,14 @@ onBeforeUnmount(() => {
 .drop-hint {
   position: absolute;
   right: 8px;
-  bottom: 2px;
+  bottom: 4px;
   z-index: 3;
   font-size: var(--font-xs);
   font-weight: 600;
   color: var(--accent);
   background: var(--canvas);
-  padding: 1px 8px;
-  border-radius: 999px;
+  padding: 4px 8px;
+  border-radius: var(--radius-pill);
   box-shadow: var(--elevation-1);
   pointer-events: none;
 }
@@ -381,8 +381,8 @@ onBeforeUnmount(() => {
   position: absolute;
   left: 8px;
   right: 8px;
-  height: 3px;
-  border-radius: 2px;
+  height: 4px;
+  border-radius: var(--radius-xs);
   background: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
   z-index: 2;
@@ -410,8 +410,8 @@ onBeforeUnmount(() => {
   top: 8px;
   left: 8px;
   z-index: 3;
-  min-width: 22px;
-  height: 22px;
+  min-width: 24px;
+  height: 24px;
   padding: 0 6px;
   display: flex;
   align-items: center;
@@ -420,7 +420,7 @@ onBeforeUnmount(() => {
   font-variant-numeric: tabular-nums;
   color: #fff;
   background: rgba(0, 0, 0, 0.55);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   pointer-events: none;
 }
 .page-check {
@@ -428,8 +428,8 @@ onBeforeUnmount(() => {
   top: 8px;
   right: 8px;
   z-index: 3;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   display: flex;
   align-items: center;
   justify-content: center;

@@ -76,7 +76,7 @@ async function runSplit() {
         <el-button @click="splitInputs = []">清空</el-button>
       </div>
       <SortableFileList v-model="splitInputs" />
-      <el-form label-width="80px" style="margin-top: 12px">
+      <el-form label-width="80px" style="margin-top: var(--space-3)">
         <el-form-item label="页码标记">
           <el-input
             v-model="splitPages"
@@ -92,7 +92,7 @@ async function runSplit() {
           />
           <el-button
             :disabled="running"
-            style="margin-left: 8px"
+            style="margin-left: var(--space-2)"
             @click="onPickSplitFolder"
           >
             选择目录
@@ -138,7 +138,7 @@ async function runSplit() {
 
 <style scoped>
 .preview-error {
-  margin-top: 8px;
+  margin-top: var(--space-2);
   font-size: var(--font-xs);
   color: var(--danger);
 }

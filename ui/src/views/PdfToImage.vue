@@ -100,7 +100,7 @@ async function run() {
         <el-button @click="inputs = []">清空</el-button>
       </div>
       <SortableFileList v-model="inputs" />
-      <el-form label-width="80px" style="margin-top: 12px">
+      <el-form label-width="80px" style="margin-top: var(--space-3)">
         <el-form-item label="输出目录">
           <el-input
             v-model="output"
@@ -109,7 +109,7 @@ async function run() {
           />
           <el-button
             :disabled="running"
-            style="margin-left: 8px"
+            style="margin-left: var(--space-2)"
             @click="pickFolder"
           >
             选择目录

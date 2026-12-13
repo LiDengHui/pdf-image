@@ -271,18 +271,25 @@ function go(path: string) {
 .home {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 24px;
 }
 .home-hero {
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 6px;
-  padding: 44px 24px;
-  border: 1.5px dashed var(--border-strong);
+  gap: 8px;
+  padding: 48px 24px;
+  border: 1.5px dashed transparent;
   border-radius: var(--radius-xl);
-  background: var(--canvas);
+  background:
+    var(--glass-fill) padding-box,
+    var(--core-edge) border-box;
+  backdrop-filter: saturate(150%) blur(20px);
+  -webkit-backdrop-filter: saturate(150%) blur(20px);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    var(--glass-shadow);
   transition:
     border-color 0.15s ease,
     background 0.15s ease;
@@ -309,7 +316,7 @@ function go(path: string) {
 .home-hero-actions {
   display: flex;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 12px;
   flex-wrap: wrap;
   justify-content: center;
 }
@@ -329,11 +336,13 @@ function go(path: string) {
 .home-card {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid transparent;
   border-radius: var(--radius-lg);
-  background: var(--canvas);
+  background:
+    var(--form-fill) padding-box,
+    var(--core-edge) border-box;
   color: var(--text);
   text-align: left;
   cursor: pointer;
@@ -348,6 +357,25 @@ function go(path: string) {
 }
 .home-card:active {
   transform: scale(0.995);
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-card {
+    transition:
+      border-color 0.12s ease,
+      box-shadow 0.12s ease;
+  }
+  .home-card:active {
+    transform: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .home-hero,
+  .home-card {
+    background: var(--gray-50);
+    border-color: var(--border);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 .home-card-icon {
   font-size: 17px;

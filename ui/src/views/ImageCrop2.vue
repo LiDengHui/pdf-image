@@ -519,7 +519,7 @@ function runCrop() {
           <el-input v-model="input" placeholder="选择一个图片文件" clearable />
           <el-button
             :disabled="running"
-            style="margin-left: 8px"
+            style="margin-left: var(--space-2)"
             @click="onPickFile"
           >
             选择文件
@@ -575,7 +575,7 @@ function runCrop() {
           <el-input v-model="output" placeholder="选择保存位置" clearable />
           <el-button
             :disabled="running"
-            style="margin-left: 8px"
+            style="margin-left: var(--space-2)"
             @click="onPickSave"
           >
             保存为

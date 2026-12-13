@@ -175,7 +175,7 @@ async function convert() {
   flex-wrap: wrap;
 }
 .input-list {
-  margin: 10px 0 0;
+  margin: 12px 0 0;
   padding-left: 18px;
   max-height: 220px;
   overflow-y: auto;
@@ -187,9 +187,9 @@ async function convert() {
   line-height: 1.7;
 }
 .summary {
-  margin-top: 10px;
+  margin-top: 12px;
 }
 .empty {
-  margin-top: 10px;
+  margin-top: 12px;
 }
 </style>

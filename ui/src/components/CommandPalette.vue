@@ -204,17 +204,23 @@ onBeforeUnmount(() => {
   max-height: 62vh;
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
+  border-radius: var(--radius-xl);
   overflow: hidden;
-  background: var(--canvas);
-  border: 1px solid var(--border);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.24);
+  background:
+    var(--glass-fill) padding-box,
+    var(--core-edge) border-box;
+  backdrop-filter: saturate(155%) blur(24px);
+  -webkit-backdrop-filter: saturate(155%) blur(24px);
+  border: 1px solid transparent;
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    var(--glass-shadow);
 }
 .palette-search {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--border);
 }
 .palette-search-icon {
@@ -237,12 +243,12 @@ onBeforeUnmount(() => {
   color: var(--muted);
   background: var(--surface-subtle);
   border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 1px 5px;
+  border-radius: var(--radius-xs);
+  padding: 4px 8px;
 }
 .palette-list {
   overflow-y: auto;
-  padding: 6px;
+  padding: 8px;
 }
 .palette-empty {
   padding: 20px 12px;
@@ -253,11 +259,11 @@ onBeforeUnmount(() => {
 .palette-item {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 12px;
   width: 100%;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text);
   font-size: 13px;
@@ -289,8 +295,8 @@ onBeforeUnmount(() => {
 }
 .palette-star {
   display: inline-flex;
-  padding: 2px;
-  border-radius: 4px;
+  padding: 4px;
+  border-radius: var(--radius-xs);
   color: var(--faint);
   opacity: 0;
   transition:
@@ -309,13 +315,13 @@ onBeforeUnmount(() => {
 .palette-foot {
   display: flex;
   gap: 16px;
-  padding: 8px 14px;
+  padding: 8px 16px;
   border-top: 1px solid var(--border);
   font-size: 11px;
   color: var(--muted);
 }
 .palette-foot kbd {
-  margin-right: 2px;
+  margin-right: 4px;
 }
 .palette-fade-enter-active,
 .palette-fade-leave-active {
@@ -324,5 +330,17 @@ onBeforeUnmount(() => {
 .palette-fade-enter-from,
 .palette-fade-leave-to {
   opacity: 0;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .palette {
+    background: var(--gray-50);
+    border-color: var(--border);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .palette-mask {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 </style>
