@@ -30,16 +30,18 @@ fn add_path_reports_unsupported_platform_on_macos() {
 
 #[test]
 fn tauri_gui_source_has_non_windows_process_command_branches() {
-    let lib = fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("src-tauri/src/lib.rs"),
+    let proc_src = fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("src-tauri/src/commands/process.rs"),
     )
-    .expect("Tauri lib source readable");
-    let net = fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("src-tauri/src/net_split.rs"),
-    )
-    .expect("Tauri net_split source readable");
+    .expect("Tauri process command source readable");
+    let net_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src-tauri/src/net_split");
+    let net_mod = fs::read_to_string(net_dir.join("mod.rs"))
+        .expect("Tauri net_split mod source readable");
+    let net_macos = fs::read_to_string(net_dir.join("macos.rs"))
+        .expect("Tauri net_split macos source readable");
+    let net = format!("{net_mod}\n{net_macos}");
 
-    assert!(lib.contains("#[cfg(not(windows))]"));
+    assert!(proc_src.contains("#[cfg(not(windows))]"));
     // net_split 已提供真实 macOS 实现分支（替代原先的非 Windows 桩）
     assert!(net.contains("#[cfg(target_os = \"macos\")]"));
 }

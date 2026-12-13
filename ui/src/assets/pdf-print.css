@@ -1,0 +1,120 @@
+.print-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: var(--font-sm);
+}
+.print-workspace-wrap {
+  container-type: inline-size;
+  container-name: viewport-workspace;
+}
+.workspace {
+  display: flex;
+  gap: 12px;
+  min-height: 520px;
+}
+
+/* 由容器自身宽度决定列数，而不是窗口宽度：嵌进窄区域也能正确堆叠 */
+@container viewport-workspace (max-width: 720px) {
+  .workspace {
+    flex-direction: column;
+    min-height: 0;
+  }
+  .list-pane,
+  .preview-pane {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .thumb-grid {
+    max-height: 320px;
+  }
+  .preview-canvas {
+    min-height: 300px;
+  }
+}
+.list-pane {
+  flex: 1 1 60%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.list-actions {
+  display: flex;
+  gap: 4px;
+}
+.thumb-grid {
+  flex: 1;
+  overflow-y: auto;
+  max-height: 560px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 8px;
+  background: var(--surface-subtle);
+}
+.thumb-window {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  align-content: start;
+}
+.preview-pane {
+  flex: 1 1 40%;
+  min-width: 320px;
+  display: flex;
+  flex-direction: column;
+}
+.preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.preview-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.preview-title {
+  font-size: var(--font-sm);
+  color: var(--text);
+}
+.preview-canvas {
+  flex: 1;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  /* 纸张保持真实白色，深色主题下也不反色 */
+  background: #fff;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12px;
+  min-height: 480px;
+}
+.preview-canvas img {
+  height: auto;
+  max-width: none;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12);
+}
+.result-line {
+  margin-top: 8px;
+}

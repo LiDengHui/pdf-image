@@ -1,0 +1,213 @@
+/* ===== 深色：只覆盖语义层，组件与业务样式零改动 ===== */
+:root[data-theme="dark"] {
+  --bg: #1c1c1e;
+  --canvas: #232326;
+  --card-clear: rgba(38, 39, 45, 0.64);
+  --sidebar-bg: linear-gradient(
+    155deg var(--in-oklab),
+    rgba(25, 51, 81, 0.84),
+    rgba(42, 44, 76, 0.72) 52%,
+    rgba(25, 44, 65, 0.64)
+  );
+  --table-glass: linear-gradient(
+    135deg var(--in-oklab),
+    rgba(35, 65, 97, 0.76),
+    rgba(50, 50, 84, 0.62) 52%,
+    rgba(28, 60, 79, 0.56)
+  );
+  --table-header: rgba(115, 165, 225, 0.12);
+  --table-row-hover: rgba(74, 158, 255, 0.18);
+  --nav-active: linear-gradient(
+    100deg var(--in-oklab),
+    rgba(55, 132, 216, 0.34),
+    rgba(111, 105, 185, 0.24)
+  );
+  --nav-hover: rgba(100, 167, 237, 0.12);
+  --surface-subtle: #2a2a2e;
+  --text: #f5f5f7;
+  --text-secondary: #d6d6db;
+  --muted: #a1a1a8;
+  --faint: #86868b;
+  --accent: #4a9eff;
+  --accent-soft: rgba(74, 158, 255, 0.16);
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --surface-glass: rgba(36, 38, 46, 0.72);
+  --glass-highlight: rgba(255, 255, 255, 0.13);
+  --glass-edge: rgba(255, 255, 255, 0.12);
+  --core-card: linear-gradient(
+    145deg,
+    rgba(47, 52, 65, 0.62),
+    rgba(33, 42, 58, 0.46)
+  );
+  --glass-fill: var(--core-card);
+  --form-fill: linear-gradient(
+    145deg,
+    rgba(46, 51, 63, 0.7),
+    rgba(34, 43, 59, 0.54)
+  );
+  --control-fill: linear-gradient(
+    135deg var(--in-oklab),
+    rgba(47, 57, 75, 0.68),
+    rgba(38, 54, 78, 0.48)
+  );
+  --description-label: rgba(72, 102, 139, 0.28);
+  --switch-off-fill: linear-gradient(
+    135deg var(--in-oklab),
+    rgba(73, 82, 99, 0.78),
+    rgba(52, 64, 82, 0.64)
+  );
+  --switch-on-fill: linear-gradient(
+    135deg var(--in-oklab),
+    rgba(61, 148, 235, 0.84),
+    rgba(101, 118, 204, 0.74)
+  );
+  --switch-thumb: radial-gradient(
+    circle at 32% 24%,
+    #ffffff 0 18%,
+    #dce8f8 72%
+  );
+  --button-primary-fill: linear-gradient(
+    135deg var(--in-oklab),
+    rgba(44, 139, 234, 0.9),
+    rgba(91, 125, 209, 0.8)
+  );
+  --core-edge: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.34),
+    rgba(141, 180, 230, 0.2) 42%,
+    rgba(106, 139, 208, 0.34) 72%,
+    rgba(174, 135, 211, 0.4)
+  );
+  --core-light:
+    radial-gradient(
+      circle at 16% 22%,
+      rgba(56, 113, 186, 0.44),
+      transparent 44%
+    ),
+    radial-gradient(
+      circle at 76% 18%,
+      rgba(113, 75, 158, 0.38),
+      transparent 42%
+    ),
+    radial-gradient(
+      circle at 68% 84%,
+      rgba(42, 131, 135, 0.34),
+      transparent 46%
+    );
+  --core-head: rgba(22, 28, 40, 0.2);
+  --ambient-wash: linear-gradient(
+    115deg,
+    rgba(22, 38, 64, 0.96),
+    rgba(42, 32, 58, 0.92) 52%,
+    rgba(20, 54, 66, 0.94)
+  );
+  --glass-shadow:
+    0 20px 48px rgba(17, 24, 48, 0.42), 0 2px 10px rgba(0, 0, 0, 0.24);
+  --ambient-canvas:
+    radial-gradient(circle at 10% 0%, rgba(45, 84, 133, 0.28), transparent 42%),
+    radial-gradient(circle at 88% 8%, rgba(88, 57, 123, 0.24), transparent 38%),
+    radial-gradient(circle at 64% 96%, rgba(32, 94, 91, 0.2), transparent 44%);
+  --success: #4ade80;
+  --danger: #ff6b60;
+  --elevation-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --elevation-2: 0 2px 10px rgba(0, 0, 0, 0.5);
+  --elevation-3: 0 10px 28px rgba(0, 0, 0, 0.6);
+  --elevation-4: 0 28px 68px rgba(0, 0, 0, 0.7);
+  --shadow-xs: var(--elevation-1);
+  --shadow-sm: var(--elevation-2);
+  --shadow-md: var(--elevation-3);
+  --success-soft: rgba(74, 222, 128, 0.14);
+  --warning-soft: rgba(245, 190, 80, 0.16);
+  --info-soft: rgba(74, 158, 255, 0.16);
+  --danger-soft: rgba(255, 107, 96, 0.16);
+  --warning: #f5be50;
+
+  --gray-100: #2e2e33;
+  --gray-200: #3a3a40;
+  --gray-300: #4a4a52;
+  --gray-50: #2a2a2e;
+
+  --el-bg-color: var(--canvas);
+  --el-bg-color-overlay: #2a2a2f;
+  --el-text-color-primary: var(--text);
+  --el-text-color-regular: var(--text-secondary);
+  --el-border-color: var(--border);
+  --el-border-color-light: var(--border);
+  --el-border-color-lighter: var(--border-subtle);
+  --el-fill-color-blank: var(--canvas);
+  --el-fill-color-light: var(--surface-subtle);
+  --el-mask-color: rgba(0, 0, 0, 0.6);
+}
+
+@supports (background: radial-gradient(in oklab, red, blue)) {
+  :root {
+    --in-oklab: in oklab;
+    --ambient-canvas:
+      radial-gradient(in oklab, circle at 10% 0%, #bedeff94 0, transparent 42%),
+      radial-gradient(in oklab, circle at 88% 8%, #e2cfff66 0, transparent 38%),
+      radial-gradient(in oklab, circle at 64% 96%, #bfefea61 0, transparent 44%);
+  }
+  :root[data-theme="dark"] {
+    --ambient-canvas:
+      radial-gradient(in oklab, circle at 10% 0%, #2d548547 0, transparent 42%),
+      radial-gradient(in oklab, circle at 88% 8%, #58397b3d 0, transparent 38%),
+      radial-gradient(in oklab, circle at 64% 96%, #205e5b33 0, transparent 44%);
+  }
+}
+
+@supports (corner-shape: squircle) {
+  .form-card,
+  .action-bar,
+  .el-dialog {
+    corner-shape: squircle;
+  }
+}
+
+/* 系统要求更高对比度时，边框与文字加压 */
+@media (prefers-contrast: more) {
+  :root {
+    --border: rgba(0, 0, 0, 0.28);
+    --border-strong: rgba(0, 0, 0, 0.5);
+    --muted: var(--gray-800);
+  }
+  :root[data-theme="dark"] {
+    --border: rgba(255, 255, 255, 0.32);
+    --border-strong: rgba(255, 255, 255, 0.55);
+    --muted: #d0d0d6;
+  }
+}
+
+/* ===== Element Plus 变量覆盖 ===== */
+:root {
+  --el-color-primary: var(--accent);
+  --el-color-primary-dark-2: var(--blue-700);
+  --el-color-primary-light-3: var(--blue-500);
+  --el-color-primary-light-5: #8ab8f6;
+  --el-color-primary-light-7: #c3dbfb;
+  --el-color-primary-light-8: var(--blue-100);
+  --el-color-primary-light-9: var(--accent-soft);
+  --el-border-radius-base: var(--radius-md);
+  --el-border-radius-small: var(--radius-sm);
+  --el-card-border-radius: var(--radius-lg);
+  --el-card-border-color: transparent;
+  --el-card-bg-color: transparent;
+  --el-font-size-base: var(--font-base);
+  --el-component-size: 32px;
+  --el-component-size-small: 24px;
+  --el-component-size-large: 40px;
+  --el-border-color: var(--border);
+  --el-border-color-light: var(--border);
+  --el-border-color-lighter: var(--gray-100);
+  --el-text-color-primary: var(--text);
+  --el-text-color-regular: var(--text-secondary);
+  --el-fill-color-blank: var(--canvas);
+  --el-box-shadow-light: var(--shadow-sm);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}

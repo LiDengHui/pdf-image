@@ -1,0 +1,282 @@
+/* ===== 卡片：大部分保持清透，仅用细高光建立边界 ===== */
+.el-card.form-card {
+  position: relative;
+  isolation: isolate;
+  background:
+    var(--form-fill) padding-box,
+    var(--core-edge) border-box;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 10px 28px rgba(91, 121, 168, 0.09);
+  margin-bottom: 12px;
+  overflow: hidden;
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
+}
+.form-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle at 12% 0%,
+    rgba(255, 255, 255, 0.48),
+    transparent 40%,
+    rgba(126, 159, 223, 0.12) 76%,
+    rgba(183, 144, 218, 0.16)
+  );
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+}
+.form-card > .el-card__header,
+.form-card > .el-card__body {
+  position: relative;
+  z-index: 1;
+}
+.form-card .form-card {
+  background: var(--card-clear);
+  border-color: var(--border);
+  box-shadow: none;
+}
+.form-card .form-card::before {
+  display: none;
+}
+.form-card:hover {
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 14px 34px rgba(91, 121, 168, 0.12);
+}
+.form-card > .el-card__header {
+  padding: 12px 16px;
+  font-size: var(--font-base);
+  font-weight: 600;
+  background: var(--core-head);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.form-card > .el-card__body {
+  padding: 16px;
+}
+.form-card + .form-card {
+  margin-top: 0;
+}
+
+.form-card .el-form-item {
+  margin-bottom: 12px;
+}
+.form-card .el-form .el-form-item:last-child {
+  margin-bottom: 0;
+}
+.form-card .el-form-item__content {
+  flex-wrap: nowrap;
+}
+.form-card .el-form-item__content > .el-input {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+.form-card .el-form-item__content > .el-button {
+  flex-shrink: 0;
+}
+.el-form + .el-form {
+  margin-top: 8px;
+}
+.el-form--inline .el-form-item {
+  margin-right: 12px;
+  margin-bottom: 0;
+}
+
+.card-hint {
+  font-size: var(--font-sm);
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.form-row-btns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.muted-text {
+  font-size: var(--font-sm);
+  color: var(--muted);
+}
+
+/* ===== 拖拽区：默认是「空状态」，有文件后自动收起 ===== */
+.drop-zone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-height: 88px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 20px 24px;
+  background: transparent;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+  margin-bottom: 12px;
+}
+.drop-zone.dragover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.drop-zone.compact {
+  min-height: 0;
+  padding: 8px 12px;
+  border-style: solid;
+  border-color: var(--border);
+  background: var(--surface-subtle);
+}
+.drop-zone.compact .drop-zone-hint,
+.drop-zone.compact .drop-zone-chips,
+.drop-zone.compact .drop-zone-icon {
+  display: none;
+}
+.drop-zone-icon {
+  color: var(--accent);
+}
+.drop-zone-title {
+  font-size: var(--font-md);
+  font-weight: 600;
+}
+.drop-zone-hint {
+  font-size: var(--font-sm);
+  color: var(--muted);
+}
+.drop-zone-chips {
+  display: flex;
+  gap: 4px;
+}
+
+/* ===== 文件列表 ===== */
+.file-list-hint {
+  font-size: var(--font-sm);
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.file-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.file-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-radius: var(--radius-md);
+  background: transparent;
+  transition: background 0.12s ease;
+}
+.file-item:hover {
+  background: var(--surface-subtle);
+}
+.file-item.dragging {
+  opacity: 0.5;
+  background: var(--accent-soft);
+}
+.file-handle {
+  cursor: grab;
+  color: var(--faint);
+  font-size: var(--font-md);
+  padding: 4px;
+}
+.file-preview {
+  width: 36px;
+  height: 36px;
+  background: var(--gray-100);
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  color: var(--accent);
+  font-weight: 600;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.file-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.file-info {
+  flex: 1;
+  min-width: 0;
+}
+.file-name {
+  font-weight: 500;
+  font-size: var(--font-base);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.file-path {
+  font-size: var(--font-xs);
+  color: var(--faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.file-actions {
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.file-item:hover .file-actions,
+.file-item:focus-within .file-actions {
+  opacity: 1;
+}
+@media (hover: none) {
+  .file-actions {
+    opacity: 1;
+  }
+}
+
+/* ===== 主操作条：不再是蓝色横幅，而是克制的分隔线 + 右对齐主按钮 ===== */
+.action-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  background:
+    var(--glass-fill) padding-box,
+    var(--core-edge) border-box;
+  backdrop-filter: saturate(150%) blur(18px);
+  -webkit-backdrop-filter: saturate(150%) blur(18px);
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    var(--glass-shadow);
+  margin-top: 4px;
+}
+.action-title {
+  font-weight: 600;
+  font-size: var(--font-base);
+}
+.action-bar .muted-text {
+  margin-top: 0;
+}
+
+/* ===== 结果 / 状态 ===== */
+.result-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.result-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}

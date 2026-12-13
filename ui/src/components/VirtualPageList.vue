@@ -2,23 +2,19 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import PageThumb from "./PageThumb.vue";
+import type {
+  DropMode,
+  DropTarget,
+  PageSizeInfo,
+  PanelPage,
+} from "../types/pageList";
 
-export interface PageSizeInfo {
-  width: number;
-  height: number;
-  rotation?: number;
-}
-
-export type PanelPage =
-  | { id: number; kind: "pdf"; sourceDoc: 0 | 1; page: number }
-  | { id: number; kind: "image"; path: string };
-
-export type DropMode = "before" | "after";
-export interface DropTarget {
-  doc: number;
-  index: number;
-  mode: DropMode;
-}
+export type {
+  DropMode,
+  DropTarget,
+  PageSizeInfo,
+  PanelPage,
+} from "../types/pageList";
 
 const props = defineProps<{
   doc: 0 | 1;

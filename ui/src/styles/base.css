@@ -1,0 +1,239 @@
+/* ===== 滚动条：极细、悬停才明显 ===== */
+:root {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.16);
+  border-radius: var(--radius-pill);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.32);
+  background-clip: content-box;
+}
+
+.os-theme-mac {
+  --os-size: 8px;
+  --os-padding-axis: 1px;
+  --os-padding-perpendicular: 1px;
+  --os-track-bg: transparent;
+  --os-track-bg-hover: transparent;
+  --os-track-bg-active: transparent;
+  --os-handle-bg: rgba(0, 0, 0, 0.16);
+  --os-handle-bg-hover: rgba(0, 0, 0, 0.3);
+  --os-handle-bg-active: rgba(0, 0, 0, 0.38);
+  --os-handle-border-radius: var(--radius-pill);
+  --os-handle-min-size: 24px;
+}
+
+body {
+  font-family:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg);
+  background-image: var(--ambient-canvas), var(--ambient-wash);
+  background-attachment: fixed;
+  color: var(--text);
+  font-size: var(--font-base);
+  line-height: 1.5;
+  height: 100vh;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+/* ===== 焦点可见性（键盘用户） ===== */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* ===== 外壳 ===== */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: transparent;
+}
+
+.app-shell {
+  position: relative;
+  isolation: isolate;
+}
+
+.app-background-character {
+  position: fixed;
+  right: 18px;
+  bottom: 0;
+  z-index: 0;
+  width: auto;
+  height: min(88vh, 900px);
+  max-width: 48vw;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0.72;
+  filter: saturate(1.06) drop-shadow(0 18px 34px rgba(56, 92, 146, 0.18));
+}
+
+.app-titlebar,
+.app-body {
+  position: relative;
+  z-index: 1;
+}
+
+:root[data-theme="dark"] .app-background-character {
+  opacity: 0.36;
+  filter: saturate(0.86) brightness(0.74)
+    drop-shadow(0 18px 34px rgba(0, 0, 0, 0.3));
+}
+
+.app-boot-light {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle at 42% 36%,
+    rgba(255, 255, 255, 0.9),
+    rgba(198, 222, 255, 0.32) 32%,
+    transparent 68%
+  );
+  transform: scale(1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-boot-light {
+    animation: app-boot-focus 720ms var(--ease-out) both;
+  }
+}
+
+@keyframes app-boot-focus {
+  0% {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  32% {
+    opacity: 0.58;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+}
+
+.app-titlebar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  padding: 0 16px;
+  user-select: none;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-glass);
+  backdrop-filter: saturate(160%) blur(24px);
+  -webkit-backdrop-filter: saturate(160%) blur(24px);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+}
+/* macOS 覆盖式标题栏：左侧给红绿灯留位 */
+.app-titlebar.titlebar-mac {
+  padding-left: 78px;
+}
+.app-titlebar button {
+  cursor: default;
+}
+
+.app-titlebar .app-name {
+  font-size: var(--font-base);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.app-titlebar .app-divider {
+  color: var(--border-strong);
+}
+.app-titlebar .app-current {
+  font-size: var(--font-sm);
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-queue {
+  margin-left: auto;
+  font-size: var(--font-xs);
+  color: var(--muted);
+  padding: 4px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-subtle);
+}
+.app-queue.running {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.app-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* 左侧导航：半透明、无分割线、靠背景区分 */
+.app-nav {
+  width: 208px;
+  flex-shrink: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: 0;
+  background: var(--sidebar-bg);
+  backdrop-filter: saturate(165%) blur(28px);
+  -webkit-backdrop-filter: saturate(165%) blur(28px);
+  border-right: 1px solid var(--border-subtle);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.18);
+}
+
+/* 主内容：唯一滚动容器 */
+.main-area {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 24px var(--layout-bottom-safe);
+  overflow-y: auto;
+}
+
+.page-head {
+  margin-bottom: 16px;
+}
+.page-title {
+  font-size: var(--font-lg);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin-bottom: 4px;
+}
+.page-desc {
+  font-size: var(--font-sm);
+  color: var(--muted);
+  max-width: 68ch;
+}

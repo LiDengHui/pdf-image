@@ -1,0 +1,36 @@
+/* ===== 动效：空间运动按组件降级，颜色与焦点反馈保留 ===== */
+@media (prefers-reduced-motion: reduce) {
+  .app-boot-light {
+    animation: none;
+    opacity: 0;
+    transform: none;
+  }
+  .liquid-preview-enter-active,
+  .liquid-preview-leave-active,
+  .el-dialog.liquid-preview-dialog {
+    transition: none;
+  }
+  .liquid-preview-enter-from,
+  .liquid-preview-leave-to,
+  .liquid-preview-enter-from .liquid-preview-dialog,
+  .liquid-preview-leave-to .liquid-preview-dialog {
+    opacity: 1;
+    transform: none;
+  }
+  .preview-zoom-slider::-webkit-slider-thumb {
+    transition: none;
+    transform: none;
+  }
+  .preview-zoom-slider::-moz-range-thumb {
+    transition: none;
+    transform: none;
+  }
+  .preview-zoom-slider:hover::-webkit-slider-thumb,
+  .preview-zoom-slider:active::-webkit-slider-thumb {
+    transform: none;
+  }
+  .preview-zoom-slider:hover::-moz-range-thumb,
+  .preview-zoom-slider:active::-moz-range-thumb {
+    transform: none;
+  }
+}

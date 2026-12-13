@@ -1,0 +1,209 @@
+/* ==========================================================================
+   dhlr 设计系统 v3 —— 清透液态玻璃
+   原则：内容优先、核心区域淡彩、动效短且可关闭
+   ========================================================================== */
+
+/* ===== Primitive ===== */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --layout-bottom-safe: 88px;
+
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+
+  --font-xs: 11px;
+  --font-sm: 12px;
+  --font-base: 13px;
+  --font-md: 14px;
+  --font-lg: 17px;
+
+  /* 中性色：mac 风格偏冷灰 */
+  --gray-950: #1d1d1f;
+  --gray-800: #3a3a3c;
+  --gray-600: #6e6e73;
+  --gray-500: #86868b;
+  --gray-300: #d2d2d7;
+  --gray-200: #e5e5ea;
+  --gray-100: #f0f0f3;
+  --gray-50: #f7f7f9;
+  --white: #ffffff;
+
+  /* 强调色：系统蓝 */
+  --blue-700: #0058c7;
+  --blue-600: #0071e3;
+  --blue-500: #2f8cf5;
+  --blue-100: #dcebfd;
+  --blue-50: #eef5fe;
+  --in-oklab: ;
+}
+
+/* ===== Semantic ===== */
+:root {
+  --bg: #e3eefb;
+  --canvas: rgba(255, 255, 255, 0.68);
+  --card-clear: rgba(255, 255, 255, 0.46);
+  --sidebar-bg: linear-gradient(
+    155deg var(--in-oklab),
+    rgba(205, 230, 255, 0.78),
+    rgba(221, 229, 255, 0.62) 52%,
+    rgba(237, 244, 255, 0.46)
+  );
+  --table-glass: linear-gradient(
+    135deg var(--in-oklab),
+    rgba(214, 237, 255, 0.76),
+    rgba(224, 231, 255, 0.6) 52%,
+    rgba(202, 233, 251, 0.52)
+  );
+  --table-header: rgba(255, 255, 255, 0.28);
+  --table-row-hover: rgba(112, 179, 247, 0.2);
+  --nav-active: linear-gradient(
+    100deg var(--in-oklab),
+    rgba(76, 163, 246, 0.26),
+    rgba(137, 158, 239, 0.16)
+  );
+  --nav-hover: rgba(76, 145, 220, 0.1);
+  --surface-subtle: rgba(247, 249, 253, 0.56);
+  --text: var(--gray-950);
+  --text-secondary: var(--gray-800);
+  --muted: var(--gray-600);
+  --faint: var(--gray-500);
+  --accent: var(--blue-600);
+  --accent-soft: var(--blue-50);
+  --border: var(--gray-200);
+  --border-strong: var(--gray-300);
+  --success: #28a745;
+  --warning: #b7791f;
+  --info: #0071e3;
+  --danger: #d93025;
+  --success-soft: rgba(40, 167, 69, 0.1);
+  --warning-soft: rgba(183, 121, 31, 0.12);
+  --info-soft: rgba(0, 113, 227, 0.1);
+  --danger-soft: rgba(217, 48, 37, 0.1);
+
+  /* 动效：短、统一曲线；系统减弱动效时整体归零 */
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 280ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* 密度：comfortable 为默认，compact 用于数据表 */
+  --row-height: 40px;
+  --row-height-compact: 32px;
+  --cell-pad-y: 8px;
+  --cell-pad-y-compact: 4px;
+
+  /* 高程：0 贴地 / 1 卡片 / 2 悬浮条 / 3 弹层 / 4 模态 */
+  --elevation-0: none;
+  --elevation-1: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --elevation-2: 0 2px 8px rgba(0, 0, 0, 0.07), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --elevation-3: 0 8px 24px rgba(0, 0, 0, 0.1), 0 2px 6px rgba(0, 0, 0, 0.05);
+  --elevation-4: 0 24px 64px rgba(0, 0, 0, 0.2), 0 8px 20px rgba(0, 0, 0, 0.08);
+
+  /* 兼容旧名，指向新层级 */
+  --shadow-xs: var(--elevation-1);
+  --shadow-sm: var(--elevation-2);
+  --shadow-md: var(--elevation-3);
+
+  --border-subtle: rgba(0, 0, 0, 0.05);
+  --surface-glass: rgba(255, 255, 255, 0.64);
+  --glass-highlight: rgba(255, 255, 255, 0.76);
+  --glass-edge: rgba(255, 255, 255, 0.68);
+  --core-card: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.52),
+    rgba(235, 244, 255, 0.36)
+  );
+  --glass-fill: var(--core-card);
+  --form-fill: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.56),
+    rgba(239, 246, 255, 0.4)
+  );
+  --control-fill: linear-gradient(
+    135deg var(--in-oklab),
+    rgba(255, 255, 255, 0.58),
+    rgba(216, 235, 255, 0.34)
+  );
+  --description-label: rgba(209, 230, 252, 0.32);
+  --switch-off-fill: linear-gradient(
+    135deg var(--in-oklab),
+    rgba(255, 255, 255, 0.72),
+    rgba(196, 214, 232, 0.5)
+  );
+  --switch-on-fill: linear-gradient(
+    135deg var(--in-oklab),
+    rgba(38, 145, 239, 0.86),
+    rgba(100, 126, 222, 0.72)
+  );
+  --switch-thumb: radial-gradient(
+    circle at 32% 24%,
+    #ffffff 0 18%,
+    #eef6ff 72%
+  );
+  --button-primary-fill: linear-gradient(
+    135deg var(--in-oklab),
+    rgba(0, 113, 227, 0.92),
+    rgba(74, 143, 232, 0.8)
+  );
+  --core-edge: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.96),
+    rgba(255, 255, 255, 0.42) 34%,
+    rgba(129, 183, 237, 0.42) 68%,
+    rgba(177, 147, 218, 0.56)
+  );
+  --core-light:
+    radial-gradient(
+      circle at 16% 22%,
+      rgba(118, 181, 255, 0.58),
+      transparent 44%
+    ),
+    radial-gradient(
+      circle at 76% 18%,
+      rgba(196, 158, 239, 0.46),
+      transparent 42%
+    ),
+    radial-gradient(
+      circle at 68% 84%,
+      rgba(104, 216, 215, 0.46),
+      transparent 46%
+    );
+  --core-head: rgba(255, 255, 255, 0.24);
+  --ambient-wash: linear-gradient(
+    115deg,
+    rgba(197, 226, 255, 0.94),
+    rgba(234, 222, 248, 0.86) 52%,
+    rgba(184, 222, 240, 0.92)
+  );
+  --glass-shadow:
+    0 18px 44px rgba(111, 143, 195, 0.13), 0 2px 8px rgba(71, 89, 120, 0.06);
+  --ambient-canvas:
+    radial-gradient(
+      circle at 10% 0%,
+      rgba(190, 222, 255, 0.58),
+      transparent 42%
+    ),
+    radial-gradient(
+      circle at 88% 8%,
+      rgba(226, 207, 255, 0.4),
+      transparent 38%
+    ),
+    radial-gradient(
+      circle at 64% 96%,
+      rgba(191, 239, 234, 0.38),
+      transparent 44%
+    );
+}
