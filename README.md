@@ -182,7 +182,7 @@ The GUI adds a **PDF 打印** page (`/pdf/print`) that:
 
 Platform support:
 
-- macOS: printing uses `lp` (CUPS). Printers come from `lpstat -a`; without `--printer`/selection the system default is used.
+- macOS/Linux: printing uses `lp` (CUPS). Printers come from `lpstat -a`; without `--printer`/selection the system default is used.
 - Windows: printing prefers SumatraPDF, then Adobe Acrobat/Reader in silent mode; if neither is installed it falls back to the Windows `print` verb, which opens the default PDF viewer's print dialog.
 
 Rendered previews are cached under the app cache directory (`pdf-print/<fingerprint>/`) and reused across visits.

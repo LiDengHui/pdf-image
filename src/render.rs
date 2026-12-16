@@ -1,18 +1,30 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use image::RgbaImage;
 use lopdf::Document as LoDocument;
 use pdfium_auto::ensure_pdfium_library;
 use pdfium_render::prelude::*;
+use rayon::prelude::*;
 
 use crate::error::{AppError, Result};
-use crate::progress::{NoopProgressSink, PageProgress, ProgressEvent, ProgressSink};
+use crate::progress::{
+    NoopProgressSink, PageProgress, ProgressEvent, ProgressSink, check_cancelled,
+};
 
 #[derive(Debug)]
 pub struct RenderedPage {
     pub index: usize,
     pub image: RgbaImage,
+}
+
+/// 批量渲染写出的单个图片文件。
+#[derive(Debug, Clone)]
+pub struct RenderedImageFile {
+    pub path: PathBuf,
+    pub width: u32,
+    pub height: u32,
 }
 
 pub fn pdfium_library_candidates_for(executable_path: &Path) -> Vec<std::path::PathBuf> {
@@ -58,7 +70,83 @@ pub fn render_page_png(
         )));
     }
 
-    let image = render_page_at_width(bytes, index, target_width)?;
+    let image = render_page_at_width(bytes.as_slice(), index, target_width)?;
+    save_rendered_image(image, output, jpeg)
+}
+
+/// 批量渲染多页到 `output_dir`（`{stem}-p{页码}.{png|jpg}`）。
+/// 只读取和解析一次 PDF，供打印预览等需要连续渲染多页的场景使用。
+pub fn render_pages_to_files(
+    input: &Path,
+    indices: &[usize],
+    target_width: u32,
+    output_dir: &Path,
+    stem: &str,
+    jpeg: bool,
+) -> Result<Vec<RenderedImageFile>> {
+    if target_width == 0 {
+        return Err(AppError::InvalidDpi(f64::from(target_width)));
+    }
+    if indices.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let (bytes, page_count) = prepare_renderable_pdf_bytes(input)?;
+    if let Some(index) = indices.iter().find(|index| **index >= page_count) {
+        return Err(AppError::PrintPdf(format!(
+            "page {} is outside 1..={page_count}",
+            index + 1
+        )));
+    }
+
+    std::fs::create_dir_all(output_dir)?;
+    let pdfium = bind_pdfium()?;
+    let document = pdfium.load_pdf_from_byte_slice(bytes.as_slice(), None)?;
+    let extension = if jpeg { "jpg" } else { "png" };
+    let mut files = Vec::with_capacity(indices.len());
+    for &index in indices {
+        let image = render_page_image(&document, index, target_width)?;
+        let path = output_dir.join(format!("{stem}-p{}.{extension}", index + 1));
+        let (width, height) = save_rendered_image(image, &path, jpeg)?;
+        files.push(RenderedImageFile {
+            path,
+            width,
+            height,
+        });
+    }
+    Ok(files)
+}
+
+/// 读取已渲染图片的像素尺寸（不需要重新解码整张图）。
+pub fn read_image_size(path: &Path) -> Option<(u32, u32)> {
+    image::image_dimensions(path).ok()
+}
+
+fn render_page_at_width(bytes: &[u8], index: usize, target_width: u32) -> Result<RgbaImage> {
+    let pdfium = bind_pdfium()?;
+    let document = pdfium.load_pdf_from_byte_slice(bytes, None)?;
+    render_page_image(&document, index, target_width)
+}
+
+fn render_page_image(
+    document: &PdfDocument<'_>,
+    index: usize,
+    target_width: u32,
+) -> Result<RgbaImage> {
+    let page = document.pages().get(index as PdfPageIndex)?;
+    let aspect = page.height().value / page.width().value.max(f32::EPSILON);
+    let target_height = ((target_width as f32 * aspect).round() as Pixels).max(1);
+    let config = PdfRenderConfig::new()
+        .set_target_width(target_width as Pixels)
+        .set_maximum_height(target_height)
+        .use_print_quality(false)
+        .set_text_smoothing(true)
+        .set_image_smoothing(true)
+        .render_form_data(true);
+    Ok(page.render_with_config(&config)?.as_image()?.into_rgba8())
+}
+
+fn save_rendered_image(image: RgbaImage, output: &Path, jpeg: bool) -> Result<(u32, u32)> {
     let width = image.width();
     let height = image.height();
     if let Some(parent) = output.parent() {
@@ -73,31 +161,10 @@ pub fn render_page_png(
     Ok((width, height))
 }
 
-/// 读取已渲染图片的像素尺寸（不需要重新解码整张图）。
-pub fn read_image_size(path: &Path) -> Option<(u32, u32)> {
-    image::image_dimensions(path).ok()
-}
-
-fn render_page_at_width(bytes: Arc<Vec<u8>>, index: usize, target_width: u32) -> Result<RgbaImage> {
-    let pdfium = bind_pdfium()?;
-    let document = pdfium.load_pdf_from_byte_vec((*bytes).clone(), None)?;
-    let page = document.pages().get(index as PdfPageIndex)?;
-    let aspect = page.height().value / page.width().value.max(f32::EPSILON);
-    let target_height = ((target_width as f32 * aspect).round() as Pixels).max(1);
-    let config = PdfRenderConfig::new()
-        .set_target_width(target_width as Pixels)
-        .set_maximum_height(target_height)
-        .use_print_quality(false)
-        .set_text_smoothing(true)
-        .set_image_smoothing(true)
-        .render_form_data(true);
-    Ok(page.render_with_config(&config)?.as_image()?.into_rgba8())
-}
-
 pub fn render_pdf_with_progress(
     input: &Path,
     dpi: f64,
-    _threads: usize,
+    threads: usize,
     progress: &dyn ProgressSink,
 ) -> Result<Vec<RenderedPage>> {
     let (bytes, page_count) = prepare_renderable_pdf_bytes(input)?;
@@ -108,14 +175,45 @@ pub fn render_pdf_with_progress(
     progress.on_event(ProgressEvent::RenderStarted {
         total_pages: page_count,
     });
+
+    let threads = threads.max(1);
+    // 先在主线程完成一次绑定，避免多个工作线程同时初始化 Pdfium 全局绑定。
+    bind_pdfium()?;
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(threads)
+        .build()?;
+    let chunk_size = page_count.div_ceil(threads).max(1);
+    let indexes = (0..page_count).collect::<Vec<_>>();
+    let completed = AtomicUsize::new(0);
+
+    let chunks = pool.install(|| {
+        indexes
+            .par_chunks(chunk_size)
+            .map(|chunk| {
+                // 每个工作线程使用独立 Pdfium 句柄，并且只加载一次文档。
+                let pdfium = Pdfium::default();
+                let document = pdfium.load_pdf_from_byte_slice(bytes.as_slice(), None)?;
+                let mut rendered = Vec::with_capacity(chunk.len());
+                for &index in chunk {
+                    check_cancelled(progress)?;
+                    let page = document.pages().get(index as PdfPageIndex)?;
+                    let config = render_config_for(&page, dpi);
+                    let image = page.render_with_config(&config)?.as_image()?.into_rgba8();
+                    rendered.push(RenderedPage { index, image });
+                    let done = completed.fetch_add(1, Ordering::Relaxed) + 1;
+                    progress.on_event(ProgressEvent::PageRendered(PageProgress {
+                        completed_items: done,
+                        total_items: page_count,
+                    }));
+                }
+                Ok::<_, AppError>(rendered)
+            })
+            .collect::<Vec<_>>()
+    });
+
     let mut pages = Vec::with_capacity(page_count);
-    for index in 0..page_count {
-        crate::progress::check_cancelled(progress)?;
-        pages.push(render_page(bytes.clone(), index, dpi)?);
-        progress.on_event(ProgressEvent::PageRendered(PageProgress {
-            completed_items: index + 1,
-            total_items: page_count,
-        }));
+    for chunk in chunks {
+        pages.extend(chunk?);
     }
     progress.on_event(ProgressEvent::RenderFinished);
     Ok(pages)
@@ -142,7 +240,7 @@ fn prepare_renderable_pdf_bytes(input: &Path) -> Result<(Arc<Vec<u8>>, usize)> {
 }
 
 fn count_pages_in_bytes(pdfium: &Pdfium, bytes: &[u8]) -> std::result::Result<usize, PdfiumError> {
-    let document = pdfium.load_pdf_from_byte_vec(bytes.to_vec(), None)?;
+    let document = pdfium.load_pdf_from_byte_slice(bytes, None)?;
     let page_count = document.pages().len() as usize;
     drop(document);
     Ok(page_count)
@@ -199,18 +297,6 @@ fn bind_pdfium() -> Result<Pdfium> {
         }
         Err(error) => Err(error.into()),
     }
-}
-
-fn render_page(bytes: Arc<Vec<u8>>, index: usize, dpi: f64) -> Result<RenderedPage> {
-    // Use an independent Pdfium handle per read/render task to avoid sharing
-    // mutable state across threads.
-    let pdfium = bind_pdfium()?;
-    let document = pdfium.load_pdf_from_byte_vec((*bytes).clone(), None)?;
-    let page = document.pages().get(index as PdfPageIndex)?;
-    let config = render_config_for(&page, dpi);
-    let image = page.render_with_config(&config)?.as_image()?.into_rgba8();
-
-    Ok(RenderedPage { index, image })
 }
 
 fn render_config_for(page: &PdfPage<'_>, dpi: f64) -> PdfRenderConfig {

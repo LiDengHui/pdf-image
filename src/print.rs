@@ -74,7 +74,7 @@ fn page_sizes_from_lopdf(document: &LoDocument) -> Result<Vec<PageSize>> {
     let mut sizes = Vec::new();
     for page_id in document.get_pages().into_values() {
         let page = document.get_object(page_id)?.as_dict()?;
-        let media_box = inherited(&document, page, b"MediaBox")
+        let media_box = inherited(document, page, b"MediaBox")
             .ok_or_else(|| AppError::PrintPdf(format!("page {page_id:?} has no MediaBox")))?;
         let values = media_box.as_array()?;
         if values.len() < 4 {
@@ -86,7 +86,7 @@ fn page_sizes_from_lopdf(document: &LoDocument) -> Result<Vec<PageSize>> {
         let y2 = number(&values[3]);
         let mut width = (x2 - x1).abs();
         let mut height = (y2 - y1).abs();
-        let rotation = inherited(&document, page, b"Rotate")
+        let rotation = inherited(document, page, b"Rotate")
             .and_then(|value| value.as_i64().ok())
             .unwrap_or(0)
             .rem_euclid(360);
@@ -107,8 +107,7 @@ fn page_sizes_from_lopdf(document: &LoDocument) -> Result<Vec<PageSize>> {
 fn page_sizes_via_pdfium(input: &Path, lopdf_error: lopdf::Error) -> Result<Vec<PageSize>> {
     use pdfium_render::prelude::PdfPageIndex;
 
-    let pdfium = crate::render::bind_pdfium_public()
-        .map_err(|_| AppError::Lopdf(lopdf_error))?;
+    let pdfium = crate::render::bind_pdfium_public().map_err(|_| AppError::Lopdf(lopdf_error))?;
     let bytes = std::fs::read(input)?;
     let document = pdfium
         .load_pdf_from_byte_vec(bytes, None)
@@ -228,6 +227,20 @@ pub fn compose_pages(
         next_id = document.max_id + 1;
     }
 
+    let mut builder = build_document_from_page_refs(&sources, order)?;
+    if let Some(parent) = output.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    builder.save(output)?;
+    Ok(())
+}
+
+/// 从已加载（且对象编号互不重叠）的源文档按 `order` 构建新文档。
+/// `PageRef.doc` 是 `sources` 的下标，`page` 为 1 基页码。
+pub(crate) fn build_document_from_page_refs(
+    sources: &[LoDocument],
+    order: &[PageRef],
+) -> Result<LoDocument> {
     let page_index = sources
         .iter()
         .map(|document| document.get_pages())
@@ -299,11 +312,7 @@ pub fn compose_pages(
     builder.prune_objects();
     builder.renumber_objects();
     builder.adjust_zero_pages();
-    if let Some(parent) = output.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    builder.save(output)?;
-    Ok(())
+    Ok(builder)
 }
 
 /// 递归复制一页及其依赖对象；跳过 Parent，避免把整棵页面树拉进来。
@@ -358,7 +367,7 @@ pub fn print_plan(file: &Path, printer: Option<&str>, copies: u32) -> PrintPlan 
     let copies = copies.max(1);
     let path = file.to_string_lossy().to_string();
 
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     {
         let mut args = vec!["-n".to_string(), copies.to_string()];
         if let Some(printer) = printer {
@@ -378,24 +387,28 @@ pub fn print_plan(file: &Path, printer: Option<&str>, copies: u32) -> PrintPlan 
         match windows_print_tool() {
             Some(program) => PrintPlan {
                 program,
-                args: windows_tool_args(printer, copies).into_iter().chain([path]).collect(),
+                args: windows_tool_args(printer, copies)
+                    .into_iter()
+                    .chain([path])
+                    .collect(),
                 silent: true,
             },
-            None => PrintPlan {
-                program: "powershell".to_string(),
-                args: vec![
-                    "-NoProfile".to_string(),
-                    "-Command".to_string(),
-                    format!(
-                        "Start-Process -FilePath '{path}' -Verb Print",
-                    ),
-                ],
-                silent: false,
-            },
+            None => {
+                let escaped = path.replace('\'', "''");
+                PrintPlan {
+                    program: "powershell".to_string(),
+                    args: vec![
+                        "-NoProfile".to_string(),
+                        "-Command".to_string(),
+                        format!("Start-Process -FilePath '{escaped}' -Verb Print"),
+                    ],
+                    silent: false,
+                }
+            }
         }
     }
 
-    #[cfg(not(any(target_os = "macos", windows)))]
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = (printer, path);
         PrintPlan {
@@ -433,8 +446,18 @@ fn windows_print_tool() -> Option<String> {
         let base = PathBuf::from(base);
         candidates.push(base.join("SumatraPDF").join("SumatraPDF.exe"));
         candidates.push(base.join("SumatraPDF").join("SumatraPDF-3.5.2-64.exe"));
-        candidates.push(base.join("Adobe").join("Acrobat DC").join("Acrobat").join("Acrobat.exe"));
-        candidates.push(base.join("Adobe").join("Acrobat Reader DC").join("Reader").join("AcroRd32.exe"));
+        candidates.push(
+            base.join("Adobe")
+                .join("Acrobat DC")
+                .join("Acrobat")
+                .join("Acrobat.exe"),
+        );
+        candidates.push(
+            base.join("Adobe")
+                .join("Acrobat Reader DC")
+                .join("Reader")
+                .join("AcroRd32.exe"),
+        );
     }
     candidates
         .into_iter()
@@ -462,9 +485,9 @@ pub fn run_print(plan: &PrintPlan) -> Result<()> {
     Ok(())
 }
 
-/// 列出可用打印机：macOS 用 `lpstat -a`，Windows 用 PowerShell。
+/// 列出可用打印机：Unix 用 `lpstat -a`，Windows 用 PowerShell。
 pub fn list_printers() -> Result<Vec<String>> {
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     {
         let output = crate::hidden_command("lpstat")
             .arg("-a")
@@ -510,7 +533,7 @@ pub fn list_printers() -> Result<Vec<String>> {
         Ok(printers)
     }
 
-    #[cfg(not(any(target_os = "macos", windows)))]
+    #[cfg(not(any(unix, windows)))]
     {
         Ok(Vec::new())
     }
@@ -608,11 +631,8 @@ fn image_as_pdf_page(image: &Path, index: &usize) -> Result<PathBuf> {
     let mut warnings = Vec::<PdfWarnMsg>::new();
     let raw = RawImage::decode_from_bytes(&bytes, &mut warnings)
         .map_err(|error| AppError::PrintPdf(error.to_string()))?;
-    let (width, height, transform) = crate::image2pdf::page_layout_for(
-        &raw,
-        96.0,
-        crate::ImagePdfPageSize::A4,
-    );
+    let (width, height, transform) =
+        crate::image2pdf::page_layout_for(&raw, 96.0, crate::ImagePdfPageSize::A4);
     let mut document = PdfDocument::new("dhlr-compose-image");
     let image_id = document.add_image(&raw);
     document.with_pages(vec![PdfPage::new(
@@ -649,11 +669,17 @@ pub fn backup_path_for(path: &Path, stamp: &str) -> PathBuf {
 }
 
 /// 若目标存在则复制一份备份，返回备份路径；不存在则不做任何操作。
+/// 同一时间戳下重复调用时追加 `-1`、`-2`…，避免覆盖已有备份。
 pub fn backup_existing(path: &Path, stamp: &str) -> std::io::Result<Option<PathBuf>> {
     if !path.exists() {
         return Ok(None);
     }
-    let backup = backup_path_for(path, stamp);
+    let mut backup = backup_path_for(path, stamp);
+    let mut suffix = 1;
+    while backup.exists() {
+        backup = backup_path_for(path, &format!("{stamp}-{suffix}"));
+        suffix += 1;
+    }
     std::fs::copy(path, &backup)?;
     Ok(Some(backup))
 }

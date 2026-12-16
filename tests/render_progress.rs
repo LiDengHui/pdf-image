@@ -4,7 +4,7 @@ use std::sync::{LazyLock, Mutex};
 
 use justpdf::{DocumentBuilder, PageBuilder};
 use pdf_to_image::progress::{PageProgress, ProgressEvent, ProgressSink};
-use pdf_to_image::render::render_pdf_with_progress;
+use pdf_to_image::render::{RenderedPage, render_pdf, render_pdf_with_progress};
 use pdf_to_image::{Cli, Command, Mode, Pdf2ImageArgs, ThreadCount, run_with_progress};
 use tempfile::tempdir;
 
@@ -186,6 +186,34 @@ fn grid_mode_reports_render_compose_and_write_progress() {
             ProgressEvent::GridWriteFinished,
         ]
     );
+}
+
+#[test]
+fn multi_thread_render_matches_single_thread() {
+    let _guard = PDFIUM_TEST_LOCK.lock().expect("pdfium test lock");
+    let temp = tempdir().expect("temp dir");
+    let pdf_path = write_fixture_pdf(
+        temp.path(),
+        "parallel",
+        &[
+            (120.0, 200.0),
+            (200.0, 120.0),
+            (120.0, 200.0),
+            (300.0, 150.0),
+            (150.0, 300.0),
+        ],
+    );
+
+    let single = render_pdf(&pdf_path, 72.0, 1).expect("single thread render");
+    let parallel = render_pdf(&pdf_path, 72.0, 3).expect("multi thread render");
+
+    let summarize = |pages: &[RenderedPage]| {
+        pages
+            .iter()
+            .map(|page| (page.index, page.image.width(), page.image.height()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(summarize(&single), summarize(&parallel));
 }
 
 fn write_fixture_pdf(root: &Path, stem: &str, page_sizes: &[(f32, f32)]) -> PathBuf {

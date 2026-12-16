@@ -120,6 +120,12 @@ export const navSections: NavSection[] = [
         icon: EditPen,
         keywords: ["markdown", "md", "pdf"],
       },
+      {
+        path: "/md/word-editor",
+        label: "Word 与 MD 互转",
+        icon: EditPen,
+        keywords: ["markdown", "md", "word", "docx", "编辑", "双向"],
+      },
     ],
   },
   {

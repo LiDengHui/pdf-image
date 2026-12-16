@@ -31,8 +31,16 @@ fn page_sizes_reads_media_boxes_without_rendering() {
     assert_eq!(
         page_sizes(&input).unwrap(),
         vec![
-            PageSize { width: 100.0, height: 200.0, rotation: 0 },
-            PageSize { width: 300.0, height: 400.0, rotation: 0 },
+            PageSize {
+                width: 100.0,
+                height: 200.0,
+                rotation: 0
+            },
+            PageSize {
+                width: 300.0,
+                height: 400.0,
+                rotation: 0
+            },
         ]
     );
 }
@@ -44,7 +52,11 @@ fn page_sizes_swaps_dimensions_for_quarter_turns() {
 
     assert_eq!(
         page_sizes(&input).unwrap(),
-        vec![PageSize { width: 200.0, height: 100.0, rotation: 90 }]
+        vec![PageSize {
+            width: 200.0,
+            height: 100.0,
+            rotation: 90
+        }]
     );
 }
 
@@ -54,7 +66,12 @@ fn extract_pages_keeps_selected_pages_in_order() {
     let input = write_fixture_pdf(
         temp.path(),
         "extract",
-        &[(100.0, 120.0), (200.0, 120.0), (300.0, 120.0), (400.0, 120.0)],
+        &[
+            (100.0, 120.0),
+            (200.0, 120.0),
+            (300.0, 120.0),
+            (400.0, 120.0),
+        ],
     );
     let output = temp.path().join("selected.pdf");
 
@@ -77,9 +94,9 @@ fn extract_pages_rejects_empty_selection() {
     assert!(extract_pages(&input, &[], &output).is_err());
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 #[test]
-fn print_plan_uses_lp_on_macos() {
+fn print_plan_uses_lp_on_unix() {
     let plan = print_plan(Path::new("/tmp/a.pdf"), Some("Office"), 2);
     assert_eq!(plan.program, "lp");
     assert_eq!(
@@ -94,7 +111,7 @@ fn print_plan_uses_lp_on_macos() {
     );
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 #[test]
 fn print_plan_omits_printer_when_defaulted() {
     let plan = print_plan(Path::new("/tmp/a.pdf"), None, 1);
@@ -195,7 +212,8 @@ fn end_to_end_select_extract_and_render_real_pdf() {
     assert_eq!(page_sizes(&picked).unwrap().len(), 2);
 
     let preview = temp.path().join("preview.png");
-    let (width, height) = pdf_to_image::render::render_page_png(&input, 0, 800, &preview, false).unwrap();
+    let (width, height) =
+        pdf_to_image::render::render_page_png(&input, 0, 800, &preview, false).unwrap();
     assert_eq!(width, 800);
     assert!(height > 800, "portrait page should be taller than wide");
 
@@ -226,17 +244,13 @@ fn compose_pages_inserts_selected_pages_at_requested_position() {
         "target",
         &[(100.0, 100.0), (200.0, 100.0), (300.0, 100.0)],
     );
-    let source = write_fixture_pdf(
-        temp.path(),
-        "source",
-        &[(400.0, 100.0), (500.0, 100.0)],
-    );
+    let source = write_fixture_pdf(temp.path(), "source", &[(400.0, 100.0), (500.0, 100.0)]);
     let output = temp.path().join("composed.pdf");
 
     // 把 source 的第 2 页插到 target 第 2 页之后（即新文档第 3 位）
     compose_pages(
         &target,
-        &[source.clone()],
+        std::slice::from_ref(&source),
         &[
             PageRef { doc: 0, page: 1 },
             PageRef { doc: 0, page: 2 },
@@ -247,7 +261,11 @@ fn compose_pages_inserts_selected_pages_at_requested_position() {
     )
     .unwrap();
 
-    let widths = page_sizes(&output).unwrap().into_iter().map(|s| s.width).collect::<Vec<_>>();
+    let widths = page_sizes(&output)
+        .unwrap()
+        .into_iter()
+        .map(|s| s.width)
+        .collect::<Vec<_>>();
     assert_eq!(widths, vec![100.0, 200.0, 500.0, 300.0]);
 }
 
@@ -269,7 +287,11 @@ fn compose_pages_supports_deleting_by_omission() {
     )
     .unwrap();
 
-    let widths = page_sizes(&output).unwrap().into_iter().map(|s| s.width).collect::<Vec<_>>();
+    let widths = page_sizes(&output)
+        .unwrap()
+        .into_iter()
+        .map(|s| s.width)
+        .collect::<Vec<_>>();
     assert_eq!(widths, vec![100.0, 300.0]);
 }
 
@@ -282,7 +304,7 @@ fn compose_pages_inserts_pages_from_two_documents_and_saves() {
 
     compose_pages(
         &primary,
-        &[secondary.clone()],
+        std::slice::from_ref(&secondary),
         &[
             PageRef { doc: 0, page: 1 },
             PageRef { doc: 1, page: 2 },
@@ -293,13 +315,17 @@ fn compose_pages_inserts_pages_from_two_documents_and_saves() {
     )
     .unwrap();
 
-    let widths = page_sizes(&output).unwrap().into_iter().map(|s| s.width).collect::<Vec<_>>();
+    let widths = page_sizes(&output)
+        .unwrap()
+        .into_iter()
+        .map(|s| s.width)
+        .collect::<Vec<_>>();
     assert_eq!(widths, vec![111.0, 444.0, 333.0, 222.0]);
 }
 
 #[test]
 fn cancellable_sink_reports_cancellation_to_callers() {
-    use pdf_to_image::progress::{CancellableProgressSink, check_cancelled};
+    use pdf_to_image::progress::{CancellableProgressSink, ProgressSink, check_cancelled};
 
     let sink = CancellableProgressSink::new();
     assert!(!sink.is_cancelled());
@@ -391,11 +417,13 @@ def c(t,d): return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)
 png=b'\x89PNG\r\n\x1a\n'+c(b'IHDR',struct.pack('>IIBBBBB',w,h,8,6,0,0,0))+c(b'IDAT',zlib.compress(raw))+c(b'IEND',b'')
 for p in sys.argv[1:]: open(p,'wb').write(png)
 "#;
-    assert!(Command::new("python3")
-        .args(["-c", script, a.to_str().unwrap(), b.to_str().unwrap()])
-        .status()
-        .unwrap()
-        .success());
+    assert!(
+        Command::new("python3")
+            .args(["-c", script, a.to_str().unwrap(), b.to_str().unwrap()])
+            .status()
+            .unwrap()
+            .success()
+    );
     let out = temp.path().join("out.pdf");
 
     compose_items(

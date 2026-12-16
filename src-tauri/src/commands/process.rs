@@ -67,7 +67,8 @@ fn query_by_port(ports: &[u16]) -> Result<Vec<ProcessInfo>, String> {
         };
         if let Some((_, p)) = cols[1].rsplit_once(':') {
             if let Ok(port) = p.parse::<u16>() {
-                if ports.contains(&port) && !pid_ports.get(&pid).is_some_and(|v| v.contains(&port)) {
+                if ports.contains(&port) && !pid_ports.get(&pid).is_some_and(|v| v.contains(&port))
+                {
                     pid_ports.entry(pid).or_default().push(port);
                 }
             }
@@ -78,7 +79,10 @@ fn query_by_port(ports: &[u16]) -> Result<Vec<ProcessInfo>, String> {
         .into_iter()
         .map(|(pid, ports)| ProcessInfo {
             pid,
-            name: names.get(&pid).cloned().unwrap_or_else(|| "未知进程".into()),
+            name: names
+                .get(&pid)
+                .cloned()
+                .unwrap_or_else(|| "未知进程".into()),
             ports,
         })
         .collect();
@@ -106,7 +110,10 @@ fn query_by_name(keywords: &[String]) -> Result<Vec<ProcessInfo>, String> {
 }
 
 #[tauri::command]
-pub(crate) async fn query_processes(query: String, #[allow(unused_variables)] by: String) -> Result<Vec<ProcessInfo>, String> {
+pub(crate) async fn query_processes(
+    query: String,
+    #[allow(unused_variables)] by: String,
+) -> Result<Vec<ProcessInfo>, String> {
     // 支持多个值，用英文或中文逗号隔开
     let values: Vec<String> = query
         .split([',', '，'])
@@ -185,4 +192,3 @@ pub(crate) async fn kill_processes(pids: Vec<u32>) -> Result<String, String> {
         }
     }
 }
-

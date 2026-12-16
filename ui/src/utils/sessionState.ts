@@ -1,4 +1,4 @@
-import { ref, watch } from "vue";
+import { getCurrentScope, onScopeDispose, ref, watch } from "vue";
 import type { Ref } from "vue";
 
 /**
@@ -25,16 +25,49 @@ export function useSessionState<T>(
     // 缓存损坏或不可用时回落到默认值
   }
   const state = ref(value) as Ref<T>;
+
+  const write = (v: T) => {
+    try {
+      store.setItem(storageKey, JSON.stringify(v));
+    } catch {
+      // 存储满或被禁用时静默忽略
+    }
+  };
+
+  // 写入按 200ms 尾部防抖合并；页面隐藏/关闭前同步落盘，避免丢最后一次输入。
+  let pending: T | undefined;
+  let hasPending = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const flush = () => {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      timer = undefined;
+    }
+    if (!hasPending) return;
+    hasPending = false;
+    const latest = pending as T;
+    pending = undefined;
+    write(latest);
+  };
+
   watch(
     state,
     (v) => {
-      try {
-        store.setItem(storageKey, JSON.stringify(v));
-      } catch {
-        // 存储满或被禁用时静默忽略
-      }
+      pending = v;
+      hasPending = true;
+      if (timer !== undefined) clearTimeout(timer);
+      timer = setTimeout(flush, 200);
     },
     { deep: true },
   );
+
+  window.addEventListener("pagehide", flush);
+  if (getCurrentScope()) {
+    onScopeDispose(() => {
+      flush();
+      window.removeEventListener("pagehide", flush);
+    });
+  }
+
   return state;
 }

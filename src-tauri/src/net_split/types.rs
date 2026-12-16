@@ -59,9 +59,9 @@ pub struct SplitStatus {
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct IfaceSnapshot {
-    if_index: u32,
-    automatic_metric: bool,
-    interface_metric: u32,
+    pub(crate) if_index: u32,
+    pub(crate) automatic_metric: bool,
+    pub(crate) interface_metric: u32,
 }
 
 /// 本功能添加的单条路由（用于精确回滚）

@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use lopdf::{Document as LoDocument, Object, ObjectId};
 
+use crate::print::{PageRef, build_document_from_page_refs};
 use crate::progress::ProgressSink;
 use crate::{AppError, PdfArgs, Result};
 
@@ -52,11 +53,12 @@ fn run_split(args: PdfArgs) -> Result<()> {
     let input = validate_pdf_input(args.inputs[0].as_path())?;
     ensure_output_dir(&args.output)?;
 
-    let source = LoDocument::load(&input)?;
+    let mut source = LoDocument::load(&input)?;
     let page_count = source.get_pages().len() as u32;
     if page_count == 0 {
         return Err(AppError::EmptyDocument);
     }
+    source.renumber_objects_with(1);
 
     let split_points = normalized_split_markers(args.pages.as_deref(), page_count)?;
     let ranges = split_ranges(page_count, &split_points);
@@ -66,19 +68,16 @@ fn run_split(args: PdfArgs) -> Result<()> {
         .ok_or_else(|| AppError::InvalidInputStem(input.clone()))?;
 
     for (index, (start, end)) in ranges.iter().enumerate() {
-        let mut part = source.clone();
-        let pages_to_delete = (1..=page_count)
-            .filter(|page| *page < *start || *page > *end)
+        let order = (*start..=*end)
+            .map(|page| PageRef { doc: 0, page })
             .collect::<Vec<_>>();
-        part.delete_pages(&pages_to_delete);
-        part.prune_objects();
-        part.renumber_objects();
-        part.adjust_zero_pages();
+        let mut part_document =
+            build_document_from_page_refs(std::slice::from_ref(&source), &order)?;
 
         let output_file = args
             .output
             .join(format!("{stem}-part-{part:04}.pdf", part = index + 1));
-        part.save(output_file)?;
+        part_document.save(output_file)?;
     }
 
     Ok(())

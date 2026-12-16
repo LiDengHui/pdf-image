@@ -5,8 +5,6 @@
 //! macOS：用 networksetup/ifconfig/netstat/route 采集与改动，经 osascript 管理员授权执行。
 //! 两边都把采集结果归一成同一 JSON schema，由 serde_json 结构化解析（parse_snapshot）。
 
-use serde::{Deserialize, Serialize};
-use std::io::Write;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
@@ -14,17 +12,13 @@ use tauri::{AppHandle, Manager};
 mod logic;
 mod types;
 
-pub use logic::{
-    compute_status, describe, normalize_cidr, parse_ipv4, parse_snapshot, ParsedNet,
-};
+pub use logic::{ParsedNet, compute_status, normalize_cidr, parse_ipv4, parse_snapshot};
+pub(crate) use logic::{describe, same_subnet};
 pub use types::*;
-
-
 
 // ---------- 纯函数（可单测） ----------
 
 /// "100.64.0.1" -> 0x6440_0001，非法返回 None
-
 
 // ---------- PowerShell 执行 ----------
 
@@ -79,7 +73,10 @@ fn run_readonly(script: &str) -> Result<String, String> {
         return Err(if err.is_empty() {
             format!("PowerShell 退出码异常: {}", output.status)
         } else {
-            format!("PowerShell 执行失败: {}", err.chars().take(300).collect::<String>())
+            format!(
+                "PowerShell 执行失败: {}",
+                err.chars().take(300).collect::<String>()
+            )
         });
     }
     Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
@@ -111,7 +108,11 @@ struct ScriptOutcome {
 #[cfg(windows)]
 fn run_action_script(body: &str) -> Result<ScriptOutcome, String> {
     let temp = std::env::temp_dir();
-    let unique = format!("{}-{}", std::process::id(), chrono::Local::now().timestamp_millis());
+    let unique = format!(
+        "{}-{}",
+        std::process::id(),
+        chrono::Local::now().timestamp_millis()
+    );
     let script_path = temp.join(format!("dhlr-net-split-{unique}.ps1"));
     let out_path = temp.join(format!("dhlr-net-split-out-{unique}.json"));
 
@@ -130,8 +131,8 @@ __BODY__
         .replace("__OUT__", &out_path.to_string_lossy().replace('\'', "''"))
         .replace("__BODY__", body);
     // 带 BOM 的 UTF-8，保证 Windows PowerShell 5.1 正确解析
-    let mut file = std::fs::File::create(&script_path)
-        .map_err(|e| format!("创建临时脚本失败: {e}"))?;
+    let mut file =
+        std::fs::File::create(&script_path).map_err(|e| format!("创建临时脚本失败: {e}"))?;
     file.write_all(&[0xEF, 0xBB, 0xBF])
         .and_then(|_| file.write_all(script.as_bytes()))
         .map_err(|e| format!("写入临时脚本失败: {e}"))?;
@@ -207,8 +208,8 @@ struct ActionScript {
 
 mod store;
 
-pub use store::{load_state, read_audit};
-
+pub use store::load_state;
+pub(crate) use store::{append_audit, read_audit, save_state};
 
 // ---------- 快照/脚本构造 ----------
 
@@ -219,7 +220,14 @@ fn route_snapshot_body(var: &str) -> String {
     )
 }
 
-fn audit_entry(op: &str, ok: bool, commands: Vec<String>, error: Option<String>, before: String, after: String) -> AuditEntry {
+fn audit_entry(
+    op: &str,
+    ok: bool,
+    commands: Vec<String>,
+    error: Option<String>,
+    before: String,
+    after: String,
+) -> AuditEntry {
     AuditEntry {
         time: chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string(),
         op: op.into(),
@@ -238,24 +246,21 @@ mod windows;
 #[cfg(windows)]
 pub(crate) use windows::*;
 
-mod commands;
-
-pub use commands::{
-    net_split_adapters, net_split_apply, net_split_audit, net_split_check,
-    net_split_restore, net_split_set_static_ip, net_split_status,
-};
-
+pub(crate) mod commands;
 
 // ---------- macOS 实现 ----------
 
 #[cfg(target_os = "macos")]
 mod macos;
 
-
 /// macOS 生成 apply 脚本：route add/delete 分流路由（不持久，重启失效）+
 /// networksetup -ordernetworkservices 把有线服务排到最前（默认流量走有线）。
 #[cfg(target_os = "macos")]
-fn build_apply_script(wired: &NetAdapterInfo, wifi: &NetAdapterInfo, planned: &[PlannedRoute]) -> ActionScript {
+fn build_apply_script(
+    wired: &NetAdapterInfo,
+    wifi: &NetAdapterInfo,
+    planned: &[PlannedRoute],
+) -> ActionScript {
     let device_of = |idx: u32| -> String {
         if idx == wired.if_index {
             wired.name.clone()
@@ -290,7 +295,10 @@ fn build_apply_script(wired: &NetAdapterInfo, wifi: &NetAdapterInfo, planned: &[
             "networksetup -ordernetworkservices {} || true\n",
             args.join(" ")
         ));
-        commands.push(format!("networksetup -ordernetworkservices {}", args.join(" ")));
+        commands.push(format!(
+            "networksetup -ordernetworkservices {}",
+            args.join(" ")
+        ));
     }
     body.push_str("netstat -rn -f inet > \"$AFTER\"\nprintf '{\"ok\":true}' > \"$OUT\"\n");
     ActionScript { body, commands }
@@ -331,7 +339,10 @@ fn build_restore_script(snapshot: &ApplySnapshot) -> Result<ActionScript, String
             "networksetup -ordernetworkservices {} || true\n",
             args.join(" ")
         ));
-        commands.push(format!("networksetup -ordernetworkservices {}", args.join(" ")));
+        commands.push(format!(
+            "networksetup -ordernetworkservices {}",
+            args.join(" ")
+        ));
     }
     body.push_str("netstat -rn -f inet > \"$AFTER\"\nprintf '{\"ok\":true}' > \"$OUT\"\n");
     Ok(ActionScript { body, commands })
@@ -344,7 +355,12 @@ fn build_static_ip_script(payload: &StaticIpPayload) -> Result<ActionScript, Str
         .adapters
         .iter()
         .find(|a| a.if_index == payload.if_index)
-        .ok_or_else(|| format!("找不到 ifIndex 为 {} 的网卡，请刷新后重试", payload.if_index))?;
+        .ok_or_else(|| {
+            format!(
+                "找不到 ifIndex 为 {} 的网卡，请刷新后重试",
+                payload.if_index
+            )
+        })?;
     let mask = macos::prefix_to_netmask(payload.prefix_len);
     let body = format!(
         "networksetup -setmanual {port} {ip} {mask} {gw} || fail \"networksetup -setmanual {port} failed\"\nprintf '{{\"ok\":true}}' > \"$OUT\"\n",
@@ -361,18 +377,31 @@ fn build_static_ip_script(payload: &StaticIpPayload) -> Result<ActionScript, Str
 }
 
 #[cfg(all(not(windows), not(target_os = "macos")))]
-fn build_apply_script(_w: &NetAdapterInfo, _f: &NetAdapterInfo, _p: &[PlannedRoute]) -> ActionScript {
-    ActionScript { body: String::new(), commands: vec!["不支持的平台".into()] }
+fn build_apply_script(
+    _w: &NetAdapterInfo,
+    _f: &NetAdapterInfo,
+    _p: &[PlannedRoute],
+) -> ActionScript {
+    ActionScript {
+        body: String::new(),
+        commands: vec!["不支持的平台".into()],
+    }
 }
 
 #[cfg(all(not(windows), not(target_os = "macos")))]
 fn build_restore_script(_s: &ApplySnapshot) -> Result<ActionScript, String> {
-    Ok(ActionScript { body: String::new(), commands: vec!["不支持的平台".into()] })
+    Ok(ActionScript {
+        body: String::new(),
+        commands: vec!["不支持的平台".into()],
+    })
 }
 
 #[cfg(all(not(windows), not(target_os = "macos")))]
 fn build_static_ip_script(_p: &StaticIpPayload) -> Result<ActionScript, String> {
-    Ok(ActionScript { body: String::new(), commands: vec!["不支持的平台".into()] })
+    Ok(ActionScript {
+        body: String::new(),
+        commands: vec!["不支持的平台".into()],
+    })
 }
 
 // ---------- 单测 ----------

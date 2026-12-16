@@ -207,13 +207,16 @@ test("核心面板使用局部背光、隔离折射和渐变棱线", async ({ pa
   expect(dialogStyle.clip).toContain("border-box");
 });
 
-test("降低透明度时隐藏人物和折射并移除核心磨砂", async ({ page }) => {
+test("降低透明度时人物保留但减弱，折射和核心磨砂移除", async ({ page }) => {
   const session = await page.context().newCDPSession(page);
   await session.send("Emulation.setEmulatedMedia", {
     features: [{ name: "prefers-reduced-transparency", value: "reduce" }],
   });
   await page.goto("/#/pdf/compose");
-  await expect(page.locator(".app-background-character")).toBeHidden();
+  const character = page.locator(".app-background-character");
+  await expect(character).toBeVisible();
+  await expect(character).toHaveCSS("opacity", "0.4");
+  await expect(character).toHaveCSS("filter", "none");
   const panel = page.locator(".doc-panel").first();
   await expect(panel).toHaveCSS("backdrop-filter", "none");
   const pseudo = await panel.evaluate((element) => ({

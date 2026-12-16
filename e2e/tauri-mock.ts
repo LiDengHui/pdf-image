@@ -84,6 +84,32 @@ export const TAURI_MOCK = `
         };
       case 'word2pdf':
         return state.word2pdfResult;
+      // Word/Markdown 双栏编辑器：文本级转换用简单可预测的实现
+      case 'md_text_to_html': {
+        const md = String(payload?.markdown ?? '');
+        return '<p>' + md
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/\\n/g, '<br>') + '</p>';
+      }
+      case 'html_text_to_md': {
+        const html = String(payload?.html ?? '');
+        return html
+          .replace(/<br\\s*\\/?>/gi, '\\n')
+          .replace(/<[^>]+>/g, '')
+          .replace(/&lt;/g, '<')
+          .replace(/&gt;/g, '>')
+          .replace(/&amp;/g, '&');
+      }
+      case 'docx_to_html':
+        return '<h1>导入的 Word</h1><p>正文</p>';
+      case 'docx_to_md':
+        return '# 导入的 Word\\n\\n正文';
+      case 'md_text_to_docx':
+        return payload?.output ?? '/tmp/mock.docx';
+      case 'write_text_file':
+        return null;
       // 任务执行命令：统一返回字符串输出路径（App.vue outputOf 只认字符串或 payload.output）
       case 'pdf2image':
       case 'image2pdf':

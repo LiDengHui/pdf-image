@@ -1,12 +1,11 @@
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use image::{Rgba, RgbaImage, imageops};
+use rayon::prelude::*;
 
+use crate::image_utils::{ensure_output_parent, images_in_directory, is_supported_image};
 use crate::progress::ProgressSink;
 use crate::{AppError, CropType, ImageArgs, Result};
-
-const SUPPORTED_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg"];
 
 pub fn run_with_progress(args: ImageArgs, _progress: &dyn ProgressSink) -> Result<()> {
     if args.merge {
@@ -30,10 +29,10 @@ fn run_merge(args: ImageArgs) -> Result<()> {
     ensure_output_image_path(&args.output)?;
     ensure_output_parent(&args.output)?;
 
-    let mut images = Vec::with_capacity(image_paths.len());
-    for path in image_paths {
-        images.push(image::open(path)?.to_rgba8());
-    }
+    let images = image_paths
+        .par_iter()
+        .map(|path| image::open(path).map(|image| image.to_rgba8()))
+        .collect::<std::result::Result<Vec<_>, _>>()?;
 
     let merged = merge_images_vertically(&images)?;
     merged.save(&args.output)?;
@@ -108,19 +107,19 @@ fn apply_circle_mask(source: &RgbaImage) -> RgbaImage {
     let height = source.height();
     let mut output = RgbaImage::from_pixel(width, height, Rgba([0, 0, 0, 0]));
 
-    let center_x = width as f32 / 2.0;
-    let center_y = height as f32 / 2.0;
-    let radius = width.min(height) as f32 / 2.0;
+    let center_x = width as f64 / 2.0;
+    let center_y = height as f64 / 2.0;
+    let radius = width.min(height) as f64 / 2.0;
     let radius_squared = radius * radius;
 
     for y in 0..height {
-        for x in 0..width {
-            let dx = x as f32 + 0.5 - center_x;
-            let dy = y as f32 + 0.5 - center_y;
-            if dx * dx + dy * dy <= radius_squared {
-                output.put_pixel(x, y, *source.get_pixel(x, y));
-            }
+        let dy = y as f64 + 0.5 - center_y;
+        let remaining = radius_squared - dy * dy;
+        if remaining <= 0.0 {
+            continue;
         }
+        let half_span = remaining.sqrt();
+        copy_row_span(source, &mut output, y, center_x, half_span);
     }
 
     output
@@ -131,25 +130,48 @@ fn apply_ellipse_mask(source: &RgbaImage) -> RgbaImage {
     let height = source.height();
     let mut output = RgbaImage::from_pixel(width, height, Rgba([0, 0, 0, 0]));
 
-    let center_x = width as f32 / 2.0;
-    let center_y = height as f32 / 2.0;
-    let radius_x = width as f32 / 2.0;
-    let radius_y = height as f32 / 2.0;
-    let radius_x_squared = radius_x * radius_x;
-    let radius_y_squared = radius_y * radius_y;
+    let center_x = width as f64 / 2.0;
+    let center_y = height as f64 / 2.0;
+    let radius_x = width as f64 / 2.0;
+    let radius_y = height as f64 / 2.0;
 
     for y in 0..height {
-        for x in 0..width {
-            let dx = x as f32 + 0.5 - center_x;
-            let dy = y as f32 + 0.5 - center_y;
-            let normalized = (dx * dx) / radius_x_squared + (dy * dy) / radius_y_squared;
-            if normalized <= 1.0 {
-                output.put_pixel(x, y, *source.get_pixel(x, y));
-            }
+        let dy = y as f64 + 0.5 - center_y;
+        let normalized_y = (dy * dy) / (radius_y * radius_y);
+        if normalized_y > 1.0 {
+            continue;
         }
+        let half_span = radius_x * (1.0 - normalized_y).sqrt();
+        copy_row_span(source, &mut output, y, center_x, half_span);
     }
 
     output
+}
+
+/// 只复制一行中落在遮罩内的连续像素区间，避免逐像素浮点判定。
+fn copy_row_span(
+    source: &RgbaImage,
+    output: &mut RgbaImage,
+    y: u32,
+    center_x: f64,
+    half_span: f64,
+) {
+    let width = source.width() as i64;
+    let left = center_x - half_span - 0.5;
+    let right = center_x + half_span - 0.5;
+    let start = (left.ceil() as i64).max(0);
+    let end = (right.floor() as i64).min(width - 1);
+    if end < start {
+        return;
+    }
+
+    let start = start as usize;
+    let end = end as usize + 1;
+    let row_stride = width as usize;
+    let offset = y as usize * row_stride;
+    let channels = std::mem::size_of::<Rgba<u8>>();
+    let range = (offset + start) * channels..(offset + end) * channels;
+    output.as_mut()[range.clone()].copy_from_slice(&source.as_raw()[range]);
 }
 
 fn collect_image_paths_for_merge(inputs: &[PathBuf]) -> Result<Vec<PathBuf>> {
@@ -168,13 +190,7 @@ fn collect_image_paths_for_merge(inputs: &[PathBuf]) -> Result<Vec<PathBuf>> {
 }
 
 fn collect_from_directory(directory: &Path) -> Result<Vec<PathBuf>> {
-    let mut images = fs::read_dir(directory)?
-        .filter_map(|entry| entry.ok())
-        .map(|entry| entry.path())
-        .filter(|path| path.is_file() && is_supported_image(path))
-        .collect::<Vec<_>>();
-
-    images.sort_by(|left, right| left.file_name().cmp(&right.file_name()));
+    let images = images_in_directory(directory)?;
 
     if images.is_empty() {
         return Err(AppError::NoSupportedImageCommandInputs(
@@ -200,28 +216,10 @@ fn ensure_output_image_path(output: &Path) -> Result<()> {
     Ok(())
 }
 
-fn ensure_output_parent(output: &Path) -> Result<()> {
-    if let Some(parent) = output.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    Ok(())
-}
-
 fn has_crop_arguments(args: &ImageArgs) -> bool {
     args.crop_type.is_some()
         || args.x.is_some()
         || args.y.is_some()
         || args.w.is_some()
         || args.h.is_some()
-}
-
-fn is_supported_image(path: &Path) -> bool {
-    path.extension()
-        .and_then(|extension| extension.to_str())
-        .map(|extension| {
-            SUPPORTED_EXTENSIONS
-                .iter()
-                .any(|supported| extension.eq_ignore_ascii_case(supported))
-        })
-        .unwrap_or(false)
 }

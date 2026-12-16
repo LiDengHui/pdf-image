@@ -7,16 +7,23 @@ use pdf_to_image::{
     Cli, Command,
     print::page_sizes,
     progress::NoopProgressSink,
-    render::{read_image_size, render_page_png},
+    render::{read_image_size, render_pages_to_files},
     run_with_progress,
 };
 
 #[derive(Deserialize, Debug)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum PreviewPayload {
-    PdfMerge { inputs: Vec<String> },
-    PdfSplit { input: String, pages: Option<String> },
-    ImageMerge { inputs: Vec<String> },
+    PdfMerge {
+        inputs: Vec<String>,
+    },
+    PdfSplit {
+        input: String,
+        pages: Option<String>,
+    },
+    ImageMerge {
+        inputs: Vec<String>,
+    },
     ImageCrop {
         input: String,
         crop_type: String,
@@ -53,13 +60,20 @@ fn parse_crop_type(t: &str) -> CropType {
 }
 
 fn run_pdf(args: PdfArgs) -> Result<(), String> {
-    run_with_progress(Cli { command: Command::Pdf(args) }, &NoopProgressSink)
-        .map_err(|error| error.to_string())
+    run_with_progress(
+        Cli {
+            command: Command::Pdf(args),
+        },
+        &NoopProgressSink,
+    )
+    .map_err(|error| error.to_string())
 }
 
 fn run_image(args: ImageArgs) -> Result<(), String> {
     run_with_progress(
-        Cli { command: Command::Image(args) },
+        Cli {
+            command: Command::Image(args),
+        },
         &NoopProgressSink,
     )
     .map_err(|error| error.to_string())
@@ -75,25 +89,21 @@ fn render_pdf_pages(
     items: &mut Vec<PreviewItemDto>,
 ) -> Result<(), String> {
     let sizes = page_sizes(pdf).map_err(|error| error.to_string())?;
-    for (index, _) in sizes.iter().enumerate() {
-        let target = root.join(format!("{}-p{}.jpg", stem, index + 1));
-        render_page_png(pdf, index, width, &target, true).map_err(|e| e.to_string())?;
-        let (w, h) = read_image_size(&target).unwrap_or((width, 0));
+    let indices = (0..sizes.len()).collect::<Vec<_>>();
+    let files = render_pages_to_files(pdf, &indices, width, root, stem, true)
+        .map_err(|error| error.to_string())?;
+    for (index, file) in files.into_iter().enumerate() {
         items.push(PreviewItemDto {
             label: format!("{} · 第 {} 页", label, index + 1),
-            path: target.to_string_lossy().to_string(),
-            width: w,
-            height: h,
+            path: file.path.to_string_lossy().to_string(),
+            width: file.width,
+            height: file.height,
         });
     }
     Ok(())
 }
 
-fn add_image_item(
-    path: &Path,
-    label: String,
-    items: &mut Vec<PreviewItemDto>,
-) {
+fn add_image_item(path: &Path, label: String, items: &mut Vec<PreviewItemDto>) {
     let (width, height) = read_image_size(path).unwrap_or((0, 0));
     items.push(PreviewItemDto {
         label,
@@ -144,18 +154,19 @@ pub fn build_preview(
             let mut parts = std::fs::read_dir(&out_dir)
                 .map_err(|e| e.to_string())?
                 .filter_map(|entry| entry.ok().map(|e| e.path()))
-                .filter(|path| {
-                    path.extension().and_then(|v| v.to_str())
-                        == Some("pdf")
-                })
+                .filter(|path| path.extension().and_then(|v| v.to_str()) == Some("pdf"))
                 .collect::<Vec<_>>();
             parts.sort();
             for (index, part) in parts.iter().enumerate() {
-                let name = part
-                    .file_stem()
-                    .and_then(|v| v.to_str())
-                    .unwrap_or("part");
-                render_pdf_pages(part, name, &root, &format!("split-{index}"), 720, &mut items)?;
+                let name = part.file_stem().and_then(|v| v.to_str()).unwrap_or("part");
+                render_pdf_pages(
+                    part,
+                    name,
+                    &root,
+                    &format!("split-{index}"),
+                    720,
+                    &mut items,
+                )?;
                 outputs.push(part.to_string_lossy().to_string());
             }
         }

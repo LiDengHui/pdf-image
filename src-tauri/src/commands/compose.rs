@@ -1,12 +1,7 @@
 //! PDF 页面编辑会话与合成保存命令。
 
-use crate::progress::TauriProgressSink;
-use crate::{
-    ComposeSaveResult, FileSignatureDto, PanelSavePlan, PdfComposeItemPayload, PdfComposePayload,
-    PdfComposeSavePayload, StageComposeFilePayload,
-};
+use crate::{PdfComposeItemPayload, PdfComposePayload};
 use std::path::PathBuf;
-use tauri::AppHandle;
 
 #[tauri::command]
 pub(crate) async fn pdf_compose(payload: PdfComposePayload) -> Result<(), String> {
@@ -19,9 +14,10 @@ pub(crate) async fn pdf_compose(payload: PdfComposePayload) -> Result<(), String
             .into_iter()
             .map(|item| match item {
                 PdfComposeItemPayload::Pdf { doc, page } => {
-                    pdf_to_image::print::ComposeItem::Pdf(
-                        pdf_to_image::print::PageRef { doc, page },
-                    )
+                    pdf_to_image::print::ComposeItem::Pdf(pdf_to_image::print::PageRef {
+                        doc,
+                        page,
+                    })
                 }
                 PdfComposeItemPayload::Image { path } => {
                     pdf_to_image::print::ComposeItem::Image(PathBuf::from(path))
@@ -30,11 +26,7 @@ pub(crate) async fn pdf_compose(payload: PdfComposePayload) -> Result<(), String
             .collect::<Vec<_>>();
         pdf_to_image::print::compose_items(
             std::path::Path::new(&payload.primary),
-            &payload
-                .extra
-                .iter()
-                .map(PathBuf::from)
-                .collect::<Vec<_>>(),
+            &payload.extra.iter().map(PathBuf::from).collect::<Vec<_>>(),
             &order,
             std::path::Path::new(&payload.output),
         )
@@ -175,8 +167,7 @@ pub(crate) async fn ensure_compose_doc(session: String, slot: String) -> Result<
         std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
         let target = dir.join(format!("{}.pdf", compose_session_component(&slot)));
         if !target.exists() {
-            pdf_to_image::print::create_blank_pdf(&target)
-                .map_err(|error| error.to_string())?;
+            pdf_to_image::print::create_blank_pdf(&target).map_err(|error| error.to_string())?;
         }
         Ok(target.to_string_lossy().to_string())
     })
@@ -185,11 +176,19 @@ pub(crate) async fn ensure_compose_doc(session: String, slot: String) -> Result<
 }
 
 #[tauri::command]
-pub(crate) async fn pdf_compose_save(payload: PdfComposeSavePayload) -> Result<ComposeSaveResult, String> {
+pub(crate) async fn pdf_compose_save(
+    payload: PdfComposeSavePayload,
+) -> Result<ComposeSaveResult, String> {
     eprintln!(
         "[dhlr-compose] save called: left={:?} right={:?} backup={}",
-        payload.left.as_ref().map(|p| (&p.source_path, p.output.clone())),
-        payload.right.as_ref().map(|p| (&p.source_path, p.output.clone())),
+        payload
+            .left
+            .as_ref()
+            .map(|p| (&p.source_path, p.output.clone())),
+        payload
+            .right
+            .as_ref()
+            .map(|p| (&p.source_path, p.output.clone())),
         payload.backup
     );
     tauri::async_runtime::spawn_blocking(move || {
@@ -199,9 +198,10 @@ pub(crate) async fn pdf_compose_save(payload: PdfComposeSavePayload) -> Result<C
             let items = raw
                 .iter()
                 .map(|item| match item {
-                    PdfComposeItemPayload::Pdf { doc, page } => {
-                        ComposeItem::Pdf(PageRef { doc: *doc, page: *page })
-                    }
+                    PdfComposeItemPayload::Pdf { doc, page } => ComposeItem::Pdf(PageRef {
+                        doc: *doc,
+                        page: *page,
+                    }),
                     PdfComposeItemPayload::Image { path } => {
                         ComposeItem::Image(PathBuf::from(path))
                     }
@@ -238,17 +238,9 @@ pub(crate) async fn pdf_compose_save(payload: PdfComposeSavePayload) -> Result<C
                 .filter(|value| !value.trim().is_empty())
                 .map(PathBuf::from)
                 .unwrap_or_else(|| source.clone());
-            let tmp = final_path.with_extension(format!(
-                "tmp-{}.pdf",
-                std::process::id()
-            ));
-            compose_items(
-                &source,
-                &[PathBuf::from(other)],
-                &items,
-                &tmp,
-            )
-            .map_err(|error| error.to_string())?;
+            let tmp = final_path.with_extension(format!("tmp-{}.pdf", std::process::id()));
+            compose_items(&source, &[PathBuf::from(other)], &items, &tmp)
+                .map_err(|error| error.to_string())?;
             staged.push((tmp, final_path));
         }
 
@@ -277,4 +269,3 @@ pub(crate) async fn pdf_compose_save(payload: PdfComposeSavePayload) -> Result<C
     .await
     .map_err(|error| error.to_string())?
 }
-

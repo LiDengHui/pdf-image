@@ -98,32 +98,59 @@ impl TerminalProgressSink {
     }
 
     fn replace_progress_bar(&self, progress_bar: ProgressBar) {
-        let mut current = self.progress_bar.lock().expect("progress bar lock");
+        let mut current = self
+            .progress_bar
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(previous) = current.replace(progress_bar) {
             previous.finish_and_clear();
         }
     }
 
     fn current_progress_bar(&self) -> Option<ProgressBar> {
-        self.progress_bar.lock().expect("progress bar lock").clone()
+        self.progress_bar
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
     }
 
     fn finish_current(&self) {
-        if let Some(progress_bar) = self.progress_bar.lock().expect("progress bar lock").take() {
+        if let Some(progress_bar) = self
+            .progress_bar
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take()
+        {
             progress_bar.finish_and_clear();
         }
     }
 
     fn finish_current_with_message(&self, message: &str) {
-        if let Some(progress_bar) = self.progress_bar.lock().expect("progress bar lock").take() {
+        if let Some(progress_bar) = self
+            .progress_bar
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take()
+        {
             progress_bar.finish_with_message(message.to_string());
         }
     }
 }
 
+impl Default for TerminalProgressSink {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Drop for TerminalProgressSink {
     fn drop(&mut self) {
-        if let Some(progress_bar) = self.progress_bar.lock().expect("progress bar lock").take() {
+        if let Some(progress_bar) = self
+            .progress_bar
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take()
+        {
             progress_bar.finish_and_clear();
         }
     }
@@ -201,16 +228,10 @@ impl CancellableProgressSink {
         self.cancelled
             .store(true, std::sync::atomic::Ordering::Relaxed);
     }
-
-    pub fn is_cancelled(&self) -> bool {
-        self.cancelled.load(std::sync::atomic::Ordering::Relaxed)
-    }
-
-
 }
 
 impl ProgressSink for CancellableProgressSink {
     fn is_cancelled(&self) -> bool {
-        self.is_cancelled()
+        self.cancelled.load(std::sync::atomic::Ordering::Relaxed)
     }
 }

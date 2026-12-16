@@ -1,17 +1,19 @@
 use std::path::PathBuf;
 
 pub fn executable_names(stem: &str) -> Vec<String> {
-    let mut names = Vec::new();
-
     #[cfg(windows)]
     {
-        names.push(format!("{stem}.exe"));
-        names.push(format!("{stem}.cmd"));
-        names.push(format!("{stem}.bat"));
+        vec![
+            format!("{stem}.exe"),
+            format!("{stem}.cmd"),
+            format!("{stem}.bat"),
+            stem.to_string(),
+        ]
     }
-
-    names.push(stem.to_string());
-    names
+    #[cfg(not(windows))]
+    {
+        vec![stem.to_string()]
+    }
 }
 
 pub fn primary_executable_name(stem: &str) -> String {

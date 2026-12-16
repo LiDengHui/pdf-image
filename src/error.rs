@@ -96,7 +96,9 @@ pub enum AppError {
     BrowserNotFound { attempted: Vec<PathBuf> },
     #[error("unsupported md2pdf input: {0}")]
     UnsupportedMd2PdfInput(PathBuf),
-    #[error("md2pdf inputs must be either one directory or one or more markdown, docx, or image files")]
+    #[error(
+        "md2pdf inputs must be either one directory or one or more markdown, docx, or image files"
+    )]
     InvalidMd2PdfInputs,
     #[error("md2pdf margin must not be negative, got {0}")]
     InvalidMd2PdfMargin(f32),

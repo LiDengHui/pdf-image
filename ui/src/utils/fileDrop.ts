@@ -1,6 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 const DND_LOG = "[dnd]";
+const DEV = import.meta.env.DEV;
 type DropHandler = (
   paths: string[],
   position?: { x: number; y: number },
@@ -33,6 +34,7 @@ function isTauri() {
 }
 
 function log(message: string, data?: unknown) {
+  if (!DEV) return;
   const line = `${DND_LOG} ${message}`;
   if (data === undefined) console.info(line);
   else console.info(line, data);
@@ -46,6 +48,25 @@ function log(message: string, data?: unknown) {
   } catch {
     // 日志失败不影响拖放
   }
+}
+
+let pendingPosition: {
+  handler: PositionHandler;
+  x: number;
+  y: number;
+} | null = null;
+let positionFrame = 0;
+
+/** rAF 合并高频 over 坐标回调，每帧最多派发一次。 */
+function queuePosition(handler: PositionHandler, x: number, y: number) {
+  pendingPosition = { handler, x, y };
+  if (positionFrame !== 0) return;
+  positionFrame = requestAnimationFrame(() => {
+    positionFrame = 0;
+    const pending = pendingPosition;
+    pendingPosition = null;
+    pending?.handler(pending.x, pending.y);
+  });
 }
 
 function current(): Registration | undefined {
@@ -73,7 +94,9 @@ export async function initFileDrop() {
         reg.hover?.(true);
       } else if (payload.type === "over") {
         reg.hover?.(true);
-        reg.position?.(payload.position.x, payload.position.y);
+        if (reg.position) {
+          queuePosition(reg.position, payload.position.x, payload.position.y);
+        }
       } else if (payload.type === "drop") {
         // 注意：不要再调用 hover(false)；它会清掉 Compose 的落点状态。
         const paths = (payload.paths || []).filter(Boolean);
@@ -150,6 +173,11 @@ export function pathsFromDataTransfer(event: DragEvent): string[] {
 }
 
 export function stopFileDrop() {
+  if (positionFrame !== 0) {
+    cancelAnimationFrame(positionFrame);
+    positionFrame = 0;
+  }
+  pendingPosition = null;
   unlisten?.();
   unlisten = null;
   registrations.clear();

@@ -1,5 +1,4 @@
 import { createRouter, createWebHashHistory } from "vue-router";
-import type { RouteLocationNormalized } from "vue-router";
 
 declare module "vue-router" {
   interface RouteMeta {
@@ -23,6 +22,7 @@ const ImageCrop = () => import("../views/ImageCrop.vue");
 const ImageCrop2 = () => import("../views/ImageCrop2.vue");
 const Md2Docx = () => import("../views/Md2Docx.vue");
 const Md2Pdf = () => import("../views/Md2Pdf.vue");
+const MdWordEditor = () => import("../views/MdWordEditor.vue");
 const SystemPanel = () => import("../views/SystemPanel.vue");
 const ProcessManager = () => import("../views/ProcessManager.vue");
 const ScheduleView = () => import("../views/ScheduleView.vue");
@@ -158,6 +158,16 @@ export const routes = [
     },
   },
   {
+    path: "/md/word-editor",
+    name: "md-word-editor",
+    component: MdWordEditor,
+    meta: {
+      label: "Word 与 MD 互转",
+      group: "文档",
+      desc: "左侧 Markdown、右侧渲染 Word，双向实时转换，两侧都可编辑与复制。",
+    },
+  },
+  {
     path: "/system",
     name: "system",
     component: SystemPanel,
@@ -200,39 +210,9 @@ export const routes = [
   { path: "/imagetools", redirect: "/image/merge" },
 ];
 
-// 全局状态引用（由 App.vue 注入）
-let _isRunning = () => false;
-let _setStatus: ((tone: any, title: string, detail: string) => void) | null =
-  null;
-
-export function setRouteGuards(
-  isRunning: () => boolean,
-  setStatus: (tone: any, title: string, detail: string) => void,
-) {
-  _isRunning = isRunning;
-  _setStatus = setStatus;
-}
-
 const router = createRouter({
   history: createWebHashHistory(),
   routes,
 });
-
-// 导航守卫：执行中时阻止离开（vue-router 5 起用返回值代替 next 回调）
-router.beforeEach(
-  (_to: RouteLocationNormalized, _from: RouteLocationNormalized) => {
-    if (_isRunning()) {
-      if (_setStatus) {
-        _setStatus(
-          "error",
-          "操作被阻止",
-          "任务正在执行中，请等待完成后再切换页面。",
-        );
-      }
-      return false;
-    }
-    return true;
-  },
-);
 
 export default router;

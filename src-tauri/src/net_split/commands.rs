@@ -10,7 +10,10 @@ pub async fn net_split_adapters() -> Result<Vec<NetAdapterInfo>, String> {
 }
 
 #[tauri::command]
-pub async fn net_split_check(wired_if_index: u32, wifi_if_index: u32) -> Result<ConflictCheck, String> {
+pub async fn net_split_check(
+    wired_if_index: u32,
+    wifi_if_index: u32,
+) -> Result<ConflictCheck, String> {
     let parsed = read_net()?;
     let find = |idx: u32| {
         parsed
@@ -29,7 +32,10 @@ pub async fn net_split_check(wired_if_index: u32, wifi_if_index: u32) -> Result<
             wired.ip, wifi.ip
         )
     } else {
-        format!("两块网卡网段不同（{} 与 {}），可以直接应用分流配置。", wired.ip, wifi.ip)
+        format!(
+            "两块网卡网段不同（{} 与 {}），可以直接应用分流配置。",
+            wired.ip, wifi.ip
+        )
     };
     Ok(ConflictCheck {
         conflict,
@@ -54,12 +60,23 @@ pub async fn net_split_apply(
     // 规范化并校验规则列表
     let mut rules: Vec<SplitRule> = Vec::with_capacity(payload.rules.len());
     for (i, rule) in payload.rules.iter().enumerate() {
-        let prefix = normalize_cidr(&rule.prefix)
-            .ok_or_else(|| format!("第 {} 条规则的目标网段格式不正确（{}），应为 CIDR 格式，如 100.64.0.0/16", i + 1, rule.prefix))?;
+        let prefix = normalize_cidr(&rule.prefix).ok_or_else(|| {
+            format!(
+                "第 {} 条规则的目标网段格式不正确（{}），应为 CIDR 格式，如 100.64.0.0/16",
+                i + 1,
+                rule.prefix
+            )
+        })?;
         if rule.outlet != "wired" && rule.outlet != "wifi" {
-            return Err(format!("第 {} 条规则的出口必须是 wired（有线）或 wifi（无线）", i + 1));
+            return Err(format!(
+                "第 {} 条规则的出口必须是 wired（有线）或 wifi（无线）",
+                i + 1
+            ));
         }
-        rules.push(SplitRule { prefix, outlet: rule.outlet.clone() });
+        rules.push(SplitRule {
+            prefix,
+            outlet: rule.outlet.clone(),
+        });
     }
 
     // 运行时从本机实际状态重新读取，不信任前端传入的网关/metric
@@ -79,7 +96,8 @@ pub async fn net_split_apply(
     if conflict && !payload.force {
         return Err(format!(
             "CONFLICT: {} 与 {} 处于同一网段。直接应用可能导致 IP 冲突：系统可能从错误的网卡收发同网段流量。请确认风险后选择「仍要应用」，或先处理冲突。",
-            describe(&wired), describe(&wifi)
+            describe(&wired),
+            describe(&wifi)
         ));
     }
 
@@ -158,7 +176,10 @@ pub async fn net_split_apply(
 
     if !outcome.ok {
         let error = outcome.error.unwrap_or_else(|| "未知错误".into());
-        append_audit(&app, &audit_entry("apply", false, commands, Some(error.clone()), before, after));
+        append_audit(
+            &app,
+            &audit_entry("apply", false, commands, Some(error.clone()), before, after),
+        );
         return Err(format!("应用分流配置失败: {error}"));
     }
 
@@ -170,7 +191,10 @@ pub async fn net_split_apply(
         st.snapshot = Some(snapshot);
         save_state(&app, &st);
     }
-    append_audit(&app, &audit_entry("apply", true, commands, None, before, after));
+    append_audit(
+        &app,
+        &audit_entry("apply", true, commands, None, before, after),
+    );
 
     let parsed = read_net()?;
     let st = state.lock().map_err(|e| e.to_string())?;
@@ -227,7 +251,17 @@ pub async fn net_split_restore(
 
     if !outcome.ok {
         let error = outcome.error.unwrap_or_else(|| "未知错误".into());
-        append_audit(&app, &audit_entry("restore", false, commands, Some(error.clone()), before, after));
+        append_audit(
+            &app,
+            &audit_entry(
+                "restore",
+                false,
+                commands,
+                Some(error.clone()),
+                before,
+                after,
+            ),
+        );
         return Err(format!("还原默认配置失败: {error}"));
     }
 
@@ -236,7 +270,10 @@ pub async fn net_split_restore(
         st.snapshot = None;
         save_state(&app, &st);
     }
-    append_audit(&app, &audit_entry("restore", true, commands, None, before, after));
+    append_audit(
+        &app,
+        &audit_entry("restore", true, commands, None, before, after),
+    );
 
     let parsed = read_net()?;
     let st = state.lock().map_err(|e| e.to_string())?;
@@ -270,10 +307,30 @@ pub async fn net_split_set_static_ip(
     let outcome = run_action_script(&body)?;
     if !outcome.ok {
         let error = outcome.error.unwrap_or_else(|| "未知错误".into());
-        append_audit(&app, &audit_entry("static_ip", false, commands, Some(error.clone()), String::new(), String::new()));
+        append_audit(
+            &app,
+            &audit_entry(
+                "static_ip",
+                false,
+                commands,
+                Some(error.clone()),
+                String::new(),
+                String::new(),
+            ),
+        );
         return Err(format!("设置静态 IP 失败: {error}"));
     }
-    append_audit(&app, &audit_entry("static_ip", true, commands, None, String::new(), String::new()));
+    append_audit(
+        &app,
+        &audit_entry(
+            "static_ip",
+            true,
+            commands,
+            None,
+            String::new(),
+            String::new(),
+        ),
+    );
     Ok(format!(
         "已为 ifIndex {} 设置静态 IP {}/{}，网关 {}",
         payload.if_index, payload.ip, payload.prefix_len, payload.gateway

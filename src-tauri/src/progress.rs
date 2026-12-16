@@ -44,25 +44,19 @@ impl ProgressSink for TauriProgressSink {
                 detail: format!("0/{total_pages}"),
                 progress: Some(0.0),
             },
-            ProgressEvent::PageRendered(progress) => {
-                progress_payload("正在渲染页面", &progress)
-            }
+            ProgressEvent::PageRendered(progress) => progress_payload("正在渲染页面", &progress),
             ProgressEvent::ImageLoadStarted { total_images } => ProgressPayload {
                 stage: "正在载入图片".into(),
                 detail: format!("0/{total_images}"),
                 progress: Some(0.0),
             },
-            ProgressEvent::ImageLoaded(progress) => {
-                progress_payload("正在载入图片", &progress)
-            }
+            ProgressEvent::ImageLoaded(progress) => progress_payload("正在载入图片", &progress),
             ProgressEvent::PdfBuildStarted { total_pages } => ProgressPayload {
                 stage: "正在构建 PDF".into(),
                 detail: format!("0/{total_pages}"),
                 progress: Some(0.0),
             },
-            ProgressEvent::PdfPageBuilt(progress) => {
-                progress_payload("正在构建 PDF", &progress)
-            }
+            ProgressEvent::PdfPageBuilt(progress) => progress_payload("正在构建 PDF", &progress),
             ProgressEvent::PdfWriteStarted => ProgressPayload {
                 stage: "正在写入 PDF".into(),
                 detail: "请稍候...".into(),
@@ -86,9 +80,7 @@ impl ProgressSink for TauriProgressSink {
                 detail: format!("0/{total_pages}"),
                 progress: Some(0.0),
             },
-            ProgressEvent::GridComposed(progress) => {
-                progress_payload("正在拼接网格图", &progress)
-            }
+            ProgressEvent::GridComposed(progress) => progress_payload("正在拼接网格图", &progress),
             _ => ProgressPayload {
                 stage: "正在处理".into(),
                 detail: String::new(),

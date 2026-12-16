@@ -131,18 +131,16 @@ pub fn run_with_progress(
     let browser = find_browser(options.browser.as_deref())?;
 
     let total = files.len();
-    progress.on_event(ProgressEvent::ConvertStarted { total_inputs: total });
+    progress.on_event(ProgressEvent::ConvertStarted {
+        total_inputs: total,
+    });
 
     let mut converted = Vec::new();
     let mut skipped = Vec::new();
 
     for (index, input) in files.iter().enumerate() {
         crate::progress::check_cancelled(progress)?;
-        let output = if options.same_location {
-            default_output_for(input)
-        } else {
-            default_output_for(input)
-        };
+        let output = default_output_for(input);
 
         if options.skip_existing && output.exists() {
             skipped.push(output);
@@ -155,7 +153,14 @@ pub fn run_with_progress(
 
         let work_dir = tempfile::tempdir()?;
         let part = work_dir.path().join("part.html");
-        convert_single_input_html(&pandoc, input, InputKind::Word, work_dir.path(), index, &part)?;
+        convert_single_input_html(
+            &pandoc,
+            input,
+            InputKind::Word,
+            work_dir.path(),
+            index,
+            &part,
+        )?;
 
         let section = crate::md2pdf::extract_body(&fs::read_to_string(&part)?);
         let title = input

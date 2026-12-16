@@ -3,12 +3,28 @@
 use super::*;
 
 #[cfg(windows)]
-fn build_apply_script(wired: &NetAdapterInfo, wifi: &NetAdapterInfo, planned: &[PlannedRoute]) -> ActionScript {
+fn build_apply_script(
+    wired: &NetAdapterInfo,
+    wifi: &NetAdapterInfo,
+    planned: &[PlannedRoute],
+) -> ActionScript {
     let mut commands = vec![
-        format!("Set-NetIPInterface -InterfaceIndex {} -AddressFamily IPv4 -AutomaticMetric Disabled -InterfaceMetric {WIRED_METRIC}", wired.if_index),
-        format!("Set-NetIPInterface -InterfaceIndex {} -AddressFamily IPv4 -AutomaticMetric Disabled -InterfaceMetric {WIFI_METRIC}", wifi.if_index),
-        format!("Set-NetRoute -DestinationPrefix 0.0.0.0/0 -InterfaceIndex {} -RouteMetric 0（使默认路由有效跃点 = InterfaceMetric）", wired.if_index),
-        format!("Set-NetRoute -DestinationPrefix 0.0.0.0/0 -InterfaceIndex {} -RouteMetric 0", wifi.if_index),
+        format!(
+            "Set-NetIPInterface -InterfaceIndex {} -AddressFamily IPv4 -AutomaticMetric Disabled -InterfaceMetric {WIRED_METRIC}",
+            wired.if_index
+        ),
+        format!(
+            "Set-NetIPInterface -InterfaceIndex {} -AddressFamily IPv4 -AutomaticMetric Disabled -InterfaceMetric {WIFI_METRIC}",
+            wifi.if_index
+        ),
+        format!(
+            "Set-NetRoute -DestinationPrefix 0.0.0.0/0 -InterfaceIndex {} -RouteMetric 0（使默认路由有效跃点 = InterfaceMetric）",
+            wired.if_index
+        ),
+        format!(
+            "Set-NetRoute -DestinationPrefix 0.0.0.0/0 -InterfaceIndex {} -RouteMetric 0",
+            wifi.if_index
+        ),
     ];
     // 幂等：先清掉每条规则对应网卡上的同前缀旧路由，再重新添加
     let mut body = String::new();
@@ -109,4 +125,3 @@ fn build_static_ip_script(payload: &StaticIpPayload) -> Result<ActionScript, Str
     );
     Ok(ActionScript { body, commands })
 }
-

@@ -1,16 +1,16 @@
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use printpdf::{
     Mm, Op, PdfDocument, PdfPage, PdfSaveOptions, PdfWarnMsg, Pt, Px, RawImage, XObjectTransform,
 };
+use rayon::prelude::*;
 
+use crate::image_utils::{ensure_output_parent, images_in_directory, is_supported_image};
 use crate::progress::{PageProgress, ProgressEvent, ProgressSink};
-use crate::{
-    AppError, Image2PdfArgs, ImagePdfPageSize, Result, default_pdf_output,
-};
+use crate::{AppError, Image2PdfArgs, ImagePdfPageSize, Result, default_pdf_output};
 
-const SUPPORTED_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg"];
 const A4_WIDTH_MM: f32 = 210.0;
 const A4_HEIGHT_MM: f32 = 297.0;
 
@@ -30,19 +30,32 @@ pub fn run_with_progress(args: Image2PdfArgs, progress: &dyn ProgressSink) -> Re
 
     let mut warnings = Vec::<PdfWarnMsg>::new();
     let mut document = PdfDocument::new("dhlr image2pdf");
-    let mut raw_images = Vec::with_capacity(total_images);
-    let mut pages = Vec::with_capacity(total_images);
+    let completed = AtomicUsize::new(0);
 
-    for (index, path) in image_paths.iter().enumerate() {
-        let bytes = fs::read(path)?;
-        let raw_image = RawImage::decode_from_bytes(&bytes, &mut warnings)
-            .map_err(|error| AppError::PrintPdf(error.to_string()))?;
+    // 先并行读取/解码，再串行写入文档（add_image 需要 &mut document）。
+    let decoded = image_paths
+        .par_iter()
+        .map(|path| {
+            let bytes = fs::read(path)?;
+            let mut local_warnings = Vec::<PdfWarnMsg>::new();
+            let raw_image = RawImage::decode_from_bytes(&bytes, &mut local_warnings)
+                .map_err(|error| AppError::PrintPdf(error.to_string()))?;
+            let done = completed.fetch_add(1, Ordering::Relaxed) + 1;
+            progress.on_event(ProgressEvent::ImageLoaded(PageProgress {
+                completed_items: done,
+                total_items: total_images,
+            }));
+            Ok::<_, AppError>((raw_image, local_warnings))
+        })
+        .collect::<Vec<_>>();
+
+    let mut raw_images = Vec::with_capacity(total_images);
+    for result in decoded {
+        let (raw_image, local_warnings) = result?;
         raw_images.push(raw_image);
-        progress.on_event(ProgressEvent::ImageLoaded(PageProgress {
-            completed_items: index + 1,
-            total_items: total_images,
-        }));
+        warnings.extend(local_warnings);
     }
+    let mut pages = Vec::with_capacity(total_images);
 
     progress.on_event(ProgressEvent::ImageLoadFinished);
     progress.on_event(ProgressEvent::PdfBuildStarted {
@@ -121,14 +134,7 @@ pub fn collect_image_paths(args: &Image2PdfArgs) -> Result<Vec<PathBuf>> {
 }
 
 fn collect_from_directory(directory: &Path) -> Result<Vec<PathBuf>> {
-    let mut images = fs::read_dir(directory)?
-        .filter_map(|entry| entry.ok())
-        .map(|entry| entry.path())
-        .filter(|path| path.is_file() && is_supported_image(path))
-        .collect::<Vec<_>>();
-
-    images.sort_by(|left, right| left.file_name().cmp(&right.file_name()));
-
+    let images = images_in_directory(directory)?;
     if images.is_empty() {
         return Err(AppError::NoSupportedImagesFound(directory.to_path_buf()));
     }
@@ -154,13 +160,6 @@ fn validate_output_path(output: &Path) -> Result<()> {
         return Err(AppError::InvalidImage2PdfOutput(output.to_path_buf()));
     }
 
-    Ok(())
-}
-
-fn ensure_output_parent(output: &Path) -> Result<()> {
-    if let Some(parent) = output.parent() {
-        fs::create_dir_all(parent)?;
-    }
     Ok(())
 }
 
@@ -209,15 +208,4 @@ pub(crate) fn page_layout_for(
             )
         }
     }
-}
-
-pub(crate) fn is_supported_image(path: &Path) -> bool {
-    path.extension()
-        .and_then(|extension| extension.to_str())
-        .map(|extension| {
-            SUPPORTED_EXTENSIONS
-                .iter()
-                .any(|supported| extension.eq_ignore_ascii_case(supported))
-        })
-        .unwrap_or(false)
 }

@@ -177,6 +177,15 @@ fn backup_existing_creates_timestamped_copy_and_skips_missing() {
     assert_eq!(backup, backup_path_for(Path::new(&original), stamp));
     assert_eq!(std::fs::read(&backup).unwrap(), b"original bytes");
 
+    // 同一时间戳的第二次备份不能覆盖第一次
+    let second = backup_existing(&original, stamp).unwrap().unwrap();
+    assert_eq!(
+        second,
+        backup_path_for(Path::new(&original), &format!("{stamp}-1"))
+    );
+    assert_eq!(std::fs::read(&backup).unwrap(), b"original bytes");
+    assert_eq!(std::fs::read(&second).unwrap(), b"original bytes");
+
     let missing = temp.path().join("missing.pdf");
     assert!(backup_existing(&missing, stamp).unwrap().is_none());
 }

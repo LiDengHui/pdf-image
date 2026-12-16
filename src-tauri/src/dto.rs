@@ -63,12 +63,6 @@ pub enum PdfComposeItemPayload {
 }
 
 #[derive(serde::Deserialize, Debug)]
-pub struct PdfPageRefPayload {
-    pub doc: usize,
-    pub page: u32,
-}
-
-#[derive(serde::Deserialize, Debug)]
 pub struct PdfPrintPayload {
     pub input: String,
     pub pages: String,

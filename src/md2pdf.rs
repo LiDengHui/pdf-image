@@ -125,10 +125,7 @@ pub fn run_with_progress(args: Md2PdfArgs, progress: &dyn ProgressSink) -> Resul
     }
     progress.on_event(ProgressEvent::ConvertFinished);
 
-    let title = args
-        .title
-        .clone()
-        .unwrap_or_else(|| default_title(&inputs));
+    let title = args.title.clone().unwrap_or_else(|| default_title(&inputs));
     let document = build_document(
         &title,
         &sections,
@@ -250,7 +247,10 @@ fn run_pandoc(
         .arg("-s")
         .arg("--embed-resources")
         .arg("--mathml")
-        .arg(format!("--resource-path={}", resource_path.to_string_lossy()))
+        .arg(format!(
+            "--resource-path={}",
+            resource_path.to_string_lossy()
+        ))
         .arg("-o")
         .arg(output)
         .arg(input)
@@ -265,7 +265,12 @@ fn run_pandoc(
     Ok(())
 }
 
-pub(crate) fn print_to_pdf(browser: &Path, html: &Path, output: &Path, work_dir: &Path) -> Result<()> {
+pub(crate) fn print_to_pdf(
+    browser: &Path,
+    html: &Path,
+    output: &Path,
+    work_dir: &Path,
+) -> Result<()> {
     let profile_dir = work_dir.join("browser-profile");
     fs::create_dir_all(&profile_dir)?;
     let staged = work_dir.join("output.pdf");
@@ -348,20 +353,32 @@ pub(crate) fn build_document(
 }
 
 pub(crate) fn extract_body(html: &str) -> String {
-    let lowered = html.to_ascii_lowercase();
-    let Some(body_start) = lowered.find("<body") else {
+    let bytes = html.as_bytes();
+    let Some(body_start) = find_ascii_ignore_case(bytes, b"<body") else {
         return html.to_string();
     };
-    let Some(open_end) = lowered[body_start..].find('>') else {
+    let Some(open_end) = bytes[body_start..].iter().position(|&byte| byte == b'>') else {
         return html.to_string();
     };
     let content_start = body_start + open_end + 1;
-    let content_end = lowered.rfind("</body>").unwrap_or(html.len());
+    let content_end = rfind_ascii_ignore_case(bytes, b"</body>").unwrap_or(html.len());
     if content_end <= content_start {
         return html.to_string();
     }
 
     html[content_start..content_end].to_string()
+}
+
+fn find_ascii_ignore_case(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    haystack
+        .windows(needle.len())
+        .position(|window| window.eq_ignore_ascii_case(needle))
+}
+
+fn rfind_ascii_ignore_case(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    haystack
+        .windows(needle.len())
+        .rposition(|window| window.eq_ignore_ascii_case(needle))
 }
 
 fn collect_inputs(inputs: &[PathBuf]) -> Result<Vec<InputFile>> {
@@ -466,13 +483,18 @@ fn file_url(path: &Path) -> Result<String> {
 }
 
 fn percent_encode(value: &str) -> String {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
     let mut encoded = String::with_capacity(value.len());
     for byte in value.bytes() {
         match byte {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' | b'/' | b':' => {
                 encoded.push(byte as char)
             }
-            _ => encoded.push_str(&format!("%{byte:02X}")),
+            _ => {
+                encoded.push('%');
+                encoded.push(HEX[(byte >> 4) as usize] as char);
+                encoded.push(HEX[(byte & 0x0F) as usize] as char);
+            }
         }
     }
     encoded
@@ -502,7 +524,8 @@ mod tests {
 
     #[test]
     fn body_content_is_extracted_from_standalone_html() {
-        let html = "<!DOCTYPE html><html><head><title>t</title></head><body>\n<h1>Hi</h1>\n</body></html>";
+        let html =
+            "<!DOCTYPE html><html><head><title>t</title></head><body>\n<h1>Hi</h1>\n</body></html>";
 
         assert_eq!(extract_body(html), "\n<h1>Hi</h1>\n");
     }
@@ -524,7 +547,13 @@ mod tests {
 
     #[test]
     fn extra_css_is_appended() {
-        let html = build_document("t", &[], Md2PdfPageSize::Letter, 10.0, Some("h1{color:red}"));
+        let html = build_document(
+            "t",
+            &[],
+            Md2PdfPageSize::Letter,
+            10.0,
+            Some("h1{color:red}"),
+        );
 
         assert!(html.contains("@page { size: letter; margin: 10mm; }"));
         assert!(html.contains("h1{color:red}"));

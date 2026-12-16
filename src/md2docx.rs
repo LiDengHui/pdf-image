@@ -54,7 +54,10 @@ fn run_pandoc(
         .arg("gfm+tex_math_dollars")
         .arg("-t")
         .arg("docx")
-        .arg(format!("--resource-path={}", resource_path.to_string_lossy()))
+        .arg(format!(
+            "--resource-path={}",
+            resource_path.to_string_lossy()
+        ))
         .arg("-o")
         .arg(output)
         .arg(processed)

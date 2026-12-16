@@ -7,6 +7,7 @@ import type { PreviewItem } from "../utils/useOperationPreview";
 defineProps<{
   items: PreviewItem[];
   loading?: boolean;
+  error?: string;
   title?: string;
 }>();
 
@@ -46,7 +47,11 @@ function onZoom(delta: number) {
 </script>
 
 <template>
-  <el-card v-if="items.length || loading" shadow="never" class="preview-card">
+  <el-card
+    v-if="items.length || loading || error"
+    shadow="never"
+    class="preview-card"
+  >
     <template #header>
       <div class="preview-head">
         <span>{{ title || "结果预览" }}</span>
@@ -62,6 +67,9 @@ function onZoom(delta: number) {
       </div>
     </template>
 
+    <div v-if="error" class="preview-error muted-text">
+      预览失败：{{ error }}
+    </div>
     <div v-if="loading && !items.length" class="preview-empty muted-text">
       正在生成预览…
     </div>
@@ -147,6 +155,11 @@ function onZoom(delta: number) {
 .preview-empty {
   padding: 24px;
   text-align: center;
+}
+.preview-error {
+  margin-bottom: 8px;
+  font-size: var(--font-xs);
+  color: var(--danger);
 }
 .preview-grid {
   display: grid;

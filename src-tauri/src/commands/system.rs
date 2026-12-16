@@ -1,7 +1,7 @@
 //! 系统命令：拖拽、任务取消、文件选择框、作息时间表与假期配置。
 
 use crate::progress::CANCEL_FLAG;
-use crate::{leave, schedule, Cli, Command, LeaveConfig, ScheduleConfig};
+use crate::{Cli, Command, LeaveConfig, ScheduleConfig, leave, schedule};
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::DialogExt;
@@ -21,22 +21,19 @@ pub(crate) async fn start_drag(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 pub(crate) async fn cancel_task() -> Result<(), String> {
-    let flag = CANCEL_FLAG.get_or_init(|| {
-        std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false))
-    });
+    let flag =
+        CANCEL_FLAG.get_or_init(|| std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)));
     flag.store(true, std::sync::atomic::Ordering::Relaxed);
     Ok(())
 }
 
 #[tauri::command]
 pub(crate) async fn reset_cancel() -> Result<(), String> {
-    let flag = CANCEL_FLAG.get_or_init(|| {
-        std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false))
-    });
+    let flag =
+        CANCEL_FLAG.get_or_init(|| std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)));
     flag.store(false, std::sync::atomic::Ordering::Relaxed);
     Ok(())
 }
-
 
 #[tauri::command]
 pub(crate) async fn add_path() -> Result<(), String> {
@@ -50,7 +47,10 @@ pub(crate) async fn add_path() -> Result<(), String> {
 }
 
 #[tauri::command]
-pub(crate) async fn select_file(app: tauri::AppHandle, filter: String) -> Result<Option<String>, String> {
+pub(crate) async fn select_file(
+    app: tauri::AppHandle,
+    filter: String,
+) -> Result<Option<String>, String> {
     let mut builder = app.dialog().file();
     if filter == "pdf" {
         builder = builder.add_filter("PDF", &["pdf"]);
@@ -64,7 +64,10 @@ pub(crate) async fn select_file(app: tauri::AppHandle, filter: String) -> Result
 }
 
 #[tauri::command]
-pub(crate) async fn select_files(app: tauri::AppHandle, filter: String) -> Result<Vec<String>, String> {
+pub(crate) async fn select_files(
+    app: tauri::AppHandle,
+    filter: String,
+) -> Result<Vec<String>, String> {
     let mut builder = app.dialog().file();
     if filter == "pdf" {
         builder = builder.add_filter("PDF", &["pdf"]);
@@ -96,7 +99,11 @@ pub(crate) async fn select_folder(app: tauri::AppHandle) -> Result<Option<String
 }
 
 #[tauri::command]
-pub(crate) async fn select_save_file(app: tauri::AppHandle, filter: String, default_name: String) -> Result<Option<String>, String> {
+pub(crate) async fn select_save_file(
+    app: tauri::AppHandle,
+    filter: String,
+    default_name: String,
+) -> Result<Option<String>, String> {
     let mut builder = app.dialog().file().set_file_name(&default_name);
     if filter == "pdf" {
         builder = builder.add_filter("PDF", &["pdf"]);
@@ -104,6 +111,8 @@ pub(crate) async fn select_save_file(app: tauri::AppHandle, filter: String, defa
         builder = builder.add_filter("PNG", &["png"]);
     } else if filter == "docx" {
         builder = builder.add_filter("Word 文档", &["docx"]);
+    } else if filter == "markdown" {
+        builder = builder.add_filter("Markdown", &["md", "markdown"]);
     }
     let path = builder.blocking_save_file();
     Ok(path.map(|p| p.to_string()))
@@ -113,7 +122,9 @@ pub(crate) async fn select_save_file(app: tauri::AppHandle, filter: String, defa
 
 /// 读取当前作息时间表配置
 #[tauri::command]
-pub(crate) async fn schedule_load(state: tauri::State<'_, Mutex<schedule::ScheduleState>>) -> Result<ScheduleConfig, String> {
+pub(crate) async fn schedule_load(
+    state: tauri::State<'_, Mutex<schedule::ScheduleState>>,
+) -> Result<ScheduleConfig, String> {
     let st = state.lock().map_err(|e| e.to_string())?;
     Ok(st.cfg.clone())
 }
@@ -153,7 +164,9 @@ pub(crate) async fn schedule_test(app: AppHandle) -> Result<(), String> {
 
 /// 读取假期配置（额度与请假记录）
 #[tauri::command]
-pub(crate) async fn leave_load(state: tauri::State<'_, Mutex<LeaveConfig>>) -> Result<LeaveConfig, String> {
+pub(crate) async fn leave_load(
+    state: tauri::State<'_, Mutex<LeaveConfig>>,
+) -> Result<LeaveConfig, String> {
     let cfg = state.lock().map_err(|e| e.to_string())?;
     Ok(cfg.clone())
 }
@@ -182,5 +195,3 @@ pub(crate) async fn leave_parse_records(
 ) -> Result<Vec<leave::ParsedLeave>, String> {
     leave::parse_pasted(&text, hours_per_day)
 }
-
-#[cfg_attr(mobile, tauri::mobile_entry_point)]

@@ -98,11 +98,7 @@ function trimFinished() {
   }
 }
 
-/** 当前正在执行的任务；进度事件只更新它，避免多任务串台。 */
-function current(): Task | null {
-  return tasks.find((task) => task.status === "running") ?? null;
-}
-
+/** 运行中任务的取消信号，任务结束后清理。 */
 const cancelSignals = new Map<number, { cancelled: boolean }>();
 
 /** 取消排队中或执行中的任务；执行中的任务会在下一个检查点退出。 */
@@ -163,6 +159,7 @@ async function drain() {
           taskLog(next, `执行失败：${message}`);
         }
       } finally {
+        cancelSignals.delete(next.id);
         next.finishedAt = Date.now();
         trimFinished();
       }
@@ -196,7 +193,7 @@ export function applyProgress(payload: {
   detail?: string;
   progress?: number;
 }) {
-  const task = current();
+  const task = activeTask.value;
   if (!task) return;
   progressInto(task, payload);
   const text = payload.detail

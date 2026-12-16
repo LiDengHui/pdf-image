@@ -1,6 +1,6 @@
 //! 文档转换命令：PDF/图片/Word/Markdown 互转。
 
-use crate::progress::{progress_payload, TauriProgressSink};
+use crate::progress::TauriProgressSink;
 use crate::{
     Cli, Command, CropType, Image2PdfArgs, Image2PdfPayload, ImageArgs, ImageCropPayload,
     ImageMergePayload, ImagePdfPageSize, Md2DocxPayload, Md2PdfPayload, Mode, Pdf2ImageArgs,
@@ -38,7 +38,10 @@ fn parse_thread_count(value: &str) -> ThreadCount {
     if value.eq_ignore_ascii_case("auto") {
         ThreadCount::Auto
     } else {
-        value.parse::<usize>().map(ThreadCount::Fixed).unwrap_or(ThreadCount::Auto)
+        value
+            .parse::<usize>()
+            .map(ThreadCount::Fixed)
+            .unwrap_or(ThreadCount::Auto)
     }
 }
 
@@ -53,13 +56,17 @@ pub(crate) async fn pdf2image(app: AppHandle, payload: Pdf2ImagePayload) -> Resu
         threads: parse_thread_count(&payload.threads),
     };
     let sink = TauriProgressSink::new(app);
-    pdf_to_image::run_with_progress(
-        Cli {
-            command: Command::P2I(args),
-        },
-        &sink,
-    )
-    .map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || {
+        pdf_to_image::run_with_progress(
+            Cli {
+                command: Command::P2I(args),
+            },
+            &sink,
+        )
+        .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -72,22 +79,26 @@ pub(crate) async fn image2pdf(app: AppHandle, payload: Image2PdfPayload) -> Resu
     };
     let output = pdf_to_image::image2pdf::resolve_output(&args).map_err(|e| e.to_string())?;
     let sink = TauriProgressSink::new(app);
-    pdf_to_image::run_with_progress(
-        Cli {
-            command: Command::I2P(args),
-        },
-        &sink,
-    )
-    .map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        pdf_to_image::run_with_progress(
+            Cli {
+                command: Command::I2P(args),
+            },
+            &sink,
+        )
+        .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())??;
 
     Ok(output.to_string_lossy().to_string())
 }
 
-/// 缓存目录：<app_cache_dir>/pdf-print/<文件指纹>/
-}
-
 #[tauri::command]
-pub(crate) async fn word2pdf(app: AppHandle, payload: Word2PdfPayload) -> Result<Word2PdfResultDto, String> {
+pub(crate) async fn word2pdf(
+    app: AppHandle,
+    payload: Word2PdfPayload,
+) -> Result<Word2PdfResultDto, String> {
     let sink = TauriProgressSink::new(app);
     tauri::async_runtime::spawn_blocking(move || {
         let options = pdf_to_image::word2pdf::Word2PdfOptions {
@@ -107,7 +118,11 @@ pub(crate) async fn word2pdf(app: AppHandle, payload: Word2PdfPayload) -> Result
             pandoc: None,
             browser: None,
         };
-        let inputs = payload.inputs.into_iter().map(PathBuf::from).collect::<Vec<_>>();
+        let inputs = payload
+            .inputs
+            .into_iter()
+            .map(PathBuf::from)
+            .collect::<Vec<_>>();
         pdf_to_image::word2pdf::run_with_progress(&inputs, &options, &sink)
             .map(|result| Word2PdfResultDto {
                 converted: result
@@ -127,100 +142,120 @@ pub(crate) async fn word2pdf(app: AppHandle, payload: Word2PdfPayload) -> Result
     .map_err(|e| e.to_string())?
 }
 
-
 #[tauri::command]
-pub(crate) async fn pdf_merge(payload: PdfMergePayload) -> Result<(), String> {    let args = PdfArgs {
-        merge: true,
-        split: false,
-        inputs: payload.inputs.into_iter().map(PathBuf::from).collect(),
-        output: PathBuf::from(payload.output),
-        pages: None,
-    };
-    pdf_to_image::run_with_progress(
-        Cli {
-            command: Command::Pdf(args),
-        },
-        &pdf_to_image::progress::NoopProgressSink,
-    )
-    .map_err(|e| e.to_string())
+pub(crate) async fn pdf_merge(payload: PdfMergePayload) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let args = PdfArgs {
+            merge: true,
+            split: false,
+            inputs: payload.inputs.into_iter().map(PathBuf::from).collect(),
+            output: PathBuf::from(payload.output),
+            pages: None,
+        };
+        pdf_to_image::run_with_progress(
+            Cli {
+                command: Command::Pdf(args),
+            },
+            &pdf_to_image::progress::NoopProgressSink,
+        )
+        .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 pub(crate) async fn pdf_split(payload: PdfSplitPayload) -> Result<(), String> {
-    let args = PdfArgs {
-        merge: false,
-        split: true,
-        inputs: vec![PathBuf::from(payload.input)],
-        output: PathBuf::from(payload.output),
-        pages: payload.pages,
-    };
-    pdf_to_image::run_with_progress(
-        Cli {
-            command: Command::Pdf(args),
-        },
-        &pdf_to_image::progress::NoopProgressSink,
-    )
-    .map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || {
+        let args = PdfArgs {
+            merge: false,
+            split: true,
+            inputs: vec![PathBuf::from(payload.input)],
+            output: PathBuf::from(payload.output),
+            pages: payload.pages,
+        };
+        pdf_to_image::run_with_progress(
+            Cli {
+                command: Command::Pdf(args),
+            },
+            &pdf_to_image::progress::NoopProgressSink,
+        )
+        .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 pub(crate) async fn image_merge(payload: ImageMergePayload) -> Result<(), String> {
-    let args = ImageArgs {
-        merge: true,
-        crop: false,
-        inputs: payload.inputs.into_iter().map(PathBuf::from).collect(),
-        output: PathBuf::from(payload.output),
-        crop_type: None,
-        x: None,
-        y: None,
-        w: None,
-        h: None,
-    };
-    pdf_to_image::run_with_progress(
-        Cli {
-            command: Command::Image(args),
-        },
-        &pdf_to_image::progress::NoopProgressSink,
-    )
-    .map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || {
+        let args = ImageArgs {
+            merge: true,
+            crop: false,
+            inputs: payload.inputs.into_iter().map(PathBuf::from).collect(),
+            output: PathBuf::from(payload.output),
+            crop_type: None,
+            x: None,
+            y: None,
+            w: None,
+            h: None,
+        };
+        pdf_to_image::run_with_progress(
+            Cli {
+                command: Command::Image(args),
+            },
+            &pdf_to_image::progress::NoopProgressSink,
+        )
+        .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 pub(crate) async fn image_crop(payload: ImageCropPayload) -> Result<(), String> {
-    let args = ImageArgs {
-        merge: false,
-        crop: true,
-        inputs: vec![PathBuf::from(payload.input)],
-        output: PathBuf::from(payload.output),
-        crop_type: Some(parse_crop_type(&payload.crop_type)),
-        x: Some(payload.x),
-        y: Some(payload.y),
-        w: Some(payload.w),
-        h: Some(payload.h),
-    };
-    pdf_to_image::run_with_progress(
-        Cli {
-            command: Command::Image(args),
-        },
-        &pdf_to_image::progress::NoopProgressSink,
-    )
-    .map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || {
+        let args = ImageArgs {
+            merge: false,
+            crop: true,
+            inputs: vec![PathBuf::from(payload.input)],
+            output: PathBuf::from(payload.output),
+            crop_type: Some(parse_crop_type(&payload.crop_type)),
+            x: Some(payload.x),
+            y: Some(payload.y),
+            w: Some(payload.w),
+            h: Some(payload.h),
+        };
+        pdf_to_image::run_with_progress(
+            Cli {
+                command: Command::Image(args),
+            },
+            &pdf_to_image::progress::NoopProgressSink,
+        )
+        .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 pub(crate) async fn md2docx(payload: Md2DocxPayload) -> Result<(), String> {
-    let args = pdf_to_image::Md2DocxArgs {
-        input: PathBuf::from(payload.input),
-        output: payload.output.map(PathBuf::from),
-        pandoc: None,
-    };
-    pdf_to_image::run_with_progress(
-        Cli {
-            command: Command::Md2Docx(args),
-        },
-        &pdf_to_image::progress::NoopProgressSink,
-    )
-    .map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || {
+        let args = pdf_to_image::Md2DocxArgs {
+            input: PathBuf::from(payload.input),
+            output: payload.output.map(PathBuf::from),
+            pandoc: None,
+        };
+        pdf_to_image::run_with_progress(
+            Cli {
+                command: Command::Md2Docx(args),
+            },
+            &pdf_to_image::progress::NoopProgressSink,
+        )
+        .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -237,13 +272,17 @@ pub(crate) async fn md2pdf(payload: Md2PdfPayload) -> Result<String, String> {
         keep_html: None,
     };
     let output = pdf_to_image::md2pdf::resolve_output(&args).map_err(|e| e.to_string())?;
-    pdf_to_image::run_with_progress(
-        Cli {
-            command: Command::Md2Pdf(args),
-        },
-        &pdf_to_image::progress::NoopProgressSink,
-    )
-    .map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        pdf_to_image::run_with_progress(
+            Cli {
+                command: Command::Md2Pdf(args),
+            },
+            &pdf_to_image::progress::NoopProgressSink,
+        )
+        .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())??;
 
     Ok(output.to_string_lossy().to_string())
 }

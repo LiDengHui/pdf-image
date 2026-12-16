@@ -4,8 +4,10 @@ mod error;
 pub mod grid;
 pub mod image2pdf;
 pub mod image_ops;
+pub mod image_utils;
 pub mod md2docx;
 pub mod md2pdf;
+pub mod md_word;
 pub mod mermaid;
 pub mod pandoc;
 pub mod pdf2image;
@@ -282,42 +284,54 @@ pub fn run_with_progress(cli: Cli, progress: &dyn ProgressSink) -> Result<()> {
     match cli.command {
         Command::P2I(args) => pdf2image::run_with_progress(args, progress),
         Command::I2P(args) => image2pdf::run_with_progress(args, progress),
-        Command::PdfMerge(args) => pdf_ops::run_with_progress(PdfArgs {
-            merge: true,
-            split: false,
-            inputs: args.inputs,
-            output: args.output,
-            pages: None,
-        }, progress),
-        Command::PdfSplit(args) => pdf_ops::run_with_progress(PdfArgs {
-            merge: false,
-            split: true,
-            inputs: vec![args.input],
-            output: args.output,
-            pages: args.pages,
-        }, progress),
-        Command::ImgMerge(args) => image_ops::run_with_progress(ImageArgs {
-            merge: true,
-            crop: false,
-            inputs: args.inputs,
-            output: args.output,
-            crop_type: None,
-            x: None,
-            y: None,
-            w: None,
-            h: None,
-        }, progress),
-        Command::ImgCrop(args) => image_ops::run_with_progress(ImageArgs {
-            merge: false,
-            crop: true,
-            inputs: vec![args.input],
-            output: args.output,
-            crop_type: Some(args.crop_type),
-            x: Some(args.x),
-            y: Some(args.y),
-            w: Some(args.w),
-            h: Some(args.h),
-        }, progress),
+        Command::PdfMerge(args) => pdf_ops::run_with_progress(
+            PdfArgs {
+                merge: true,
+                split: false,
+                inputs: args.inputs,
+                output: args.output,
+                pages: None,
+            },
+            progress,
+        ),
+        Command::PdfSplit(args) => pdf_ops::run_with_progress(
+            PdfArgs {
+                merge: false,
+                split: true,
+                inputs: vec![args.input],
+                output: args.output,
+                pages: args.pages,
+            },
+            progress,
+        ),
+        Command::ImgMerge(args) => image_ops::run_with_progress(
+            ImageArgs {
+                merge: true,
+                crop: false,
+                inputs: args.inputs,
+                output: args.output,
+                crop_type: None,
+                x: None,
+                y: None,
+                w: None,
+                h: None,
+            },
+            progress,
+        ),
+        Command::ImgCrop(args) => image_ops::run_with_progress(
+            ImageArgs {
+                merge: false,
+                crop: true,
+                inputs: vec![args.input],
+                output: args.output,
+                crop_type: Some(args.crop_type),
+                x: Some(args.x),
+                y: Some(args.y),
+                w: Some(args.w),
+                h: Some(args.h),
+            },
+            progress,
+        ),
         Command::Pdf(args) => pdf_ops::run_with_progress(args, progress),
         Command::Image(args) => image_ops::run_with_progress(args, progress),
         Command::AddPath(args) => add_path::run_with_progress(args, progress),

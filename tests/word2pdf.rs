@@ -24,7 +24,7 @@ fn collect_word_inputs_accepts_single_file() {
     let file = write_word_file(temp.path(), "one.docx");
     let _ = write_word_file(temp.path(), "two.docx");
 
-    let inputs = collect_word_inputs(&[file.clone()]).unwrap();
+    let inputs = collect_word_inputs(std::slice::from_ref(&file)).unwrap();
 
     assert_eq!(inputs, vec![file]);
 }
@@ -38,7 +38,7 @@ fn collect_word_inputs_scans_directory_and_sorts() {
     write_word_file(&dir, "a.docx");
     write_word_file(&dir, "notes.txt");
 
-    let inputs = collect_word_inputs(&[dir.clone()]).unwrap();
+    let inputs = collect_word_inputs(std::slice::from_ref(&dir)).unwrap();
 
     assert_eq!(
         inputs,
@@ -85,9 +85,9 @@ fn write_word_file(dir: &Path, name: &str) -> PathBuf {
 #[cfg(unix)]
 #[test]
 fn run_converts_each_docx_to_sibling_pdf_using_fake_pandoc_and_browser() {
-    use std::os::unix::fs::PermissionsExt;
     use pdf_to_image::progress::NoopProgressSink;
     use pdf_to_image::word2pdf::{Word2PdfOptions, run_with_progress};
+    use std::os::unix::fs::PermissionsExt;
 
     let temp = tempdir().unwrap();
     let dir = temp.path().join("batch");
@@ -122,9 +122,14 @@ fn run_converts_each_docx_to_sibling_pdf_using_fake_pandoc_and_browser() {
         browser: Some(fake_browser),
     };
 
-    let result = run_with_progress(&[dir.clone()], &options, &NoopProgressSink).unwrap();
+    let result =
+        run_with_progress(std::slice::from_ref(&dir), &options, &NoopProgressSink).unwrap();
 
-    assert_eq!(result.converted.len(), 2, "each docx should get its own pdf");
+    assert_eq!(
+        result.converted.len(),
+        2,
+        "each docx should get its own pdf"
+    );
     assert!(dir.join("a.pdf").is_file(), "pdf must sit beside the docx");
     assert!(dir.join("b.pdf").is_file());
     assert!(result.skipped.is_empty());
@@ -133,9 +138,9 @@ fn run_converts_each_docx_to_sibling_pdf_using_fake_pandoc_and_browser() {
 #[cfg(unix)]
 #[test]
 fn run_skips_existing_pdf_when_requested() {
-    use std::os::unix::fs::PermissionsExt;
     use pdf_to_image::progress::NoopProgressSink;
     use pdf_to_image::word2pdf::{Word2PdfOptions, run_with_progress};
+    use std::os::unix::fs::PermissionsExt;
 
     let temp = tempdir().unwrap();
     let file = write_word_file(temp.path(), "keep.docx");
@@ -161,7 +166,10 @@ fn run_skips_existing_pdf_when_requested() {
 
     assert_eq!(result.converted.len(), 0);
     assert_eq!(result.skipped.len(), 1);
-    assert_eq!(std::fs::read_to_string(temp.path().join("keep.pdf")).unwrap(), "old");
+    assert_eq!(
+        std::fs::read_to_string(temp.path().join("keep.pdf")).unwrap(),
+        "old"
+    );
 }
 
 #[test]
@@ -170,5 +178,8 @@ fn collect_word_inputs_reports_missing_path() {
     let missing = temp.path().join("nope.docx");
 
     let error = collect_word_inputs(&[missing]).unwrap_err().to_string();
-    assert!(error.contains("nope.docx"), "error should name the missing path: {error}");
+    assert!(
+        error.contains("nope.docx"),
+        "error should name the missing path: {error}"
+    );
 }

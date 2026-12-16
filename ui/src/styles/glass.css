@@ -104,7 +104,8 @@
     -webkit-backdrop-filter: none;
   }
   .app-background-character {
-    display: none;
+    opacity: 0.4;
+    filter: none;
   }
   .form-card,
   .action-bar,
@@ -159,9 +160,6 @@
   :root .el-button--primary:not(.is-link):not(.is-text) {
     background: var(--accent);
     background-color: var(--accent);
-  }
-  body {
-    background-image: none;
   }
 }
 

@@ -37,34 +37,49 @@ impl Default for ScheduleConfig {
             enabled: true,
             workdays_only: false,
             items: vec![
-                ScheduleItem { time: "08:00".into(), label: "提前提醒 · 距上午开始还有 1 小时".into(), enabled: true },
-                ScheduleItem { time: "09:00".into(), label: "上午工作/学习开始（09:00–12:00）".into(), enabled: true },
-                ScheduleItem { time: "12:00".into(), label: "上午结束 · 午间休息".into(), enabled: true },
-                ScheduleItem { time: "13:00".into(), label: "下午开始前 1 小时提醒".into(), enabled: true },
-                ScheduleItem { time: "14:00".into(), label: "下午工作/学习开始（14:00–18:00）".into(), enabled: true },
-                ScheduleItem { time: "18:00".into(), label: "下午工作/学习结束".into(), enabled: true },
+                ScheduleItem {
+                    time: "08:00".into(),
+                    label: "提前提醒 · 距上午开始还有 1 小时".into(),
+                    enabled: true,
+                },
+                ScheduleItem {
+                    time: "09:00".into(),
+                    label: "上午工作/学习开始（09:00–12:00）".into(),
+                    enabled: true,
+                },
+                ScheduleItem {
+                    time: "12:00".into(),
+                    label: "上午结束 · 午间休息".into(),
+                    enabled: true,
+                },
+                ScheduleItem {
+                    time: "13:00".into(),
+                    label: "下午开始前 1 小时提醒".into(),
+                    enabled: true,
+                },
+                ScheduleItem {
+                    time: "14:00".into(),
+                    label: "下午工作/学习开始（14:00–18:00）".into(),
+                    enabled: true,
+                },
+                ScheduleItem {
+                    time: "18:00".into(),
+                    label: "下午工作/学习结束".into(),
+                    enabled: true,
+                },
             ],
         }
     }
 }
 
 /// 引擎运行态
+#[derive(Default)]
 pub struct ScheduleState {
     pub cfg: ScheduleConfig,
     /// 当日已触发的时间点（按 date + "HH:MM" 去重，跨天自动清空）
     fired: HashSet<(String, String)>,
     /// 引擎当前感知的日期（用于跨天清空）
     today: String,
-}
-
-impl Default for ScheduleState {
-    fn default() -> Self {
-        Self {
-            cfg: ScheduleConfig::default(),
-            fired: HashSet::new(),
-            today: String::new(),
-        }
-    }
 }
 
 impl ScheduleState {
@@ -145,11 +160,8 @@ pub fn save_to_disk(app: &AppHandle, cfg: &ScheduleConfig) {
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    match serde_json::to_string_pretty(cfg) {
-        Ok(text) => {
-            let _ = std::fs::write(path, text);
-        }
-        Err(_) => {}
+    if let Ok(text) = serde_json::to_string_pretty(cfg) {
+        let _ = std::fs::write(path, text);
     }
 }
 
@@ -174,47 +186,49 @@ pub fn fire_reminder(app: &AppHandle, item: &ScheduleItem) {
 
 /// 启动后台提醒线程：每 15s 轮询本地时间，到点触发一次（按 date+time 去重）
 pub fn spawn(app: AppHandle) {
-    std::thread::spawn(move || loop {
-        std::thread::sleep(Duration::from_secs(15));
-        let now = Local::now();
-        let date = now.format("%Y-%m-%d").to_string();
-        let now_minutes = now.hour() * 60 + now.minute();
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(Duration::from_secs(15));
+            let now = Local::now();
+            let date = now.format("%Y-%m-%d").to_string();
+            let now_minutes = now.hour() * 60 + now.minute();
 
-        let mut due: Vec<ScheduleItem> = Vec::new();
-        {
-            let state = app.state::<Mutex<ScheduleState>>();
-            let mut st = match state.lock() {
-                Ok(st) => st,
-                Err(_) => continue,
-            };
-            // 跨天清空当日已触发记录
-            if st.today != date {
-                st.today = date.clone();
-                st.fired.clear();
-            }
-            if !st.cfg.enabled {
-                continue;
-            }
-            if st.cfg.workdays_only && !is_workday(now.weekday()) {
-                continue;
-            }
-            let items = st.cfg.items.clone();
-            for item in &items {
-                if !item.enabled {
-                    continue;
-                }
-                let Some(item_minutes) = parse_hhmm(&item.time) else {
-                    continue;
+            let mut due: Vec<ScheduleItem> = Vec::new();
+            {
+                let state = app.state::<Mutex<ScheduleState>>();
+                let mut st = match state.lock() {
+                    Ok(st) => st,
+                    Err(_) => continue,
                 };
-                let key = (date.clone(), item.time.clone());
-                if is_due(now_minutes, item_minutes) && !st.fired.contains(&key) {
-                    st.fired.insert(key);
-                    due.push(item.clone());
+                // 跨天清空当日已触发记录
+                if st.today != date {
+                    st.today = date.clone();
+                    st.fired.clear();
+                }
+                if !st.cfg.enabled {
+                    continue;
+                }
+                if st.cfg.workdays_only && !is_workday(now.weekday()) {
+                    continue;
+                }
+                let items = st.cfg.items.clone();
+                for item in &items {
+                    if !item.enabled {
+                        continue;
+                    }
+                    let Some(item_minutes) = parse_hhmm(&item.time) else {
+                        continue;
+                    };
+                    let key = (date.clone(), item.time.clone());
+                    if is_due(now_minutes, item_minutes) && !st.fired.contains(&key) {
+                        st.fired.insert(key);
+                        due.push(item.clone());
+                    }
                 }
             }
-        }
-        for item in due {
-            fire_reminder(&app, &item);
+            for item in due {
+                fire_reminder(&app, &item);
+            }
         }
     });
 }
@@ -269,7 +283,10 @@ mod tests {
     fn default_config_matches_spec_times() {
         let cfg = ScheduleConfig::default();
         let times: Vec<&str> = cfg.items.iter().map(|i| i.time.as_str()).collect();
-        assert_eq!(times, vec!["08:00", "09:00", "12:00", "13:00", "14:00", "18:00"]);
+        assert_eq!(
+            times,
+            vec!["08:00", "09:00", "12:00", "13:00", "14:00", "18:00"]
+        );
         assert!(cfg.items.iter().all(|i| i.enabled));
         assert!(validate_config(&cfg).is_ok());
     }

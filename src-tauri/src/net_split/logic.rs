@@ -19,11 +19,15 @@ fn mask_of(prefix: u8) -> Option<u32> {
     if prefix > 32 {
         return None;
     }
-    Some(if prefix == 0 { 0 } else { u32::MAX << (32 - prefix) })
+    Some(if prefix == 0 {
+        0
+    } else {
+        u32::MAX << (32 - prefix)
+    })
 }
 
 /// 按 IP+掩码计算网络号比对：两卡网络号相同即视为同网段冲突
-fn same_subnet(a_ip: &str, a_prefix: u8, b_ip: &str, b_prefix: u8) -> bool {
+pub(crate) fn same_subnet(a_ip: &str, a_prefix: u8, b_ip: &str, b_prefix: u8) -> bool {
     let (Some(a), Some(b)) = (parse_ipv4(a_ip), parse_ipv4(b_ip)) else {
         return false;
     };
@@ -53,8 +57,8 @@ pub fn normalize_cidr(s: &str) -> Option<String> {
 #[allow(dead_code)]
 fn adapter_kind(if_type: i64) -> &'static str {
     match if_type {
-        6 => "wired",   // Ethernet
-        71 => "wifi",   // IEEE 802.11
+        6 => "wired", // Ethernet
+        71 => "wifi", // IEEE 802.11
         _ => "other",
     }
 }
@@ -72,7 +76,10 @@ pub struct ParsedNet {
 }
 #[allow(dead_code)]
 fn v_i64(v: &serde_json::Value, key: &str) -> i64 {
-    v[key].as_i64().or_else(|| v[key].as_str().and_then(|s| s.parse().ok())).unwrap_or(0)
+    v[key]
+        .as_i64()
+        .or_else(|| v[key].as_str().and_then(|s| s.parse().ok()))
+        .unwrap_or(0)
 }
 
 #[allow(dead_code)]
@@ -85,12 +92,8 @@ pub fn parse_snapshot(json: &str) -> Result<ParsedNet, String> {
     let root: serde_json::Value =
         serde_json::from_str(json).map_err(|e| format!("解析网卡信息失败: {e}"))?;
 
-    let arr = |key: &str| -> Vec<serde_json::Value> {
-        root[key]
-            .as_array()
-            .cloned()
-            .unwrap_or_default()
-    };
+    let arr =
+        |key: &str| -> Vec<serde_json::Value> { root[key].as_array().cloned().unwrap_or_default() };
 
     let addrs = arr("addrs");
     let gateways = arr("gateways");
@@ -101,14 +104,21 @@ pub fn parse_snapshot(json: &str) -> Result<ParsedNet, String> {
     for a in arr("adapters") {
         let if_index = v_i64(&a, "ifIndex") as u32;
         // 每张网卡取第一个 IPv4 地址
-        let addr = addrs.iter().find(|x| v_i64(x, "ifIndex") as u32 == if_index);
+        let addr = addrs
+            .iter()
+            .find(|x| v_i64(x, "ifIndex") as u32 == if_index);
         let (ip, prefix_len) = match addr {
-            Some(x) => (v_str(x, "ip"), v_i64(&x, "prefix") as u8),
+            Some(x) => (v_str(x, "ip"), v_i64(x, "prefix") as u8),
             None => continue, // 未配置 IPv4 的网卡不参与分流
         };
-        let iface = ifaces.iter().find(|x| v_i64(x, "ifIndex") as u32 == if_index);
+        let iface = ifaces
+            .iter()
+            .find(|x| v_i64(x, "ifIndex") as u32 == if_index);
         let (interface_metric, automatic_metric) = match iface {
-            Some(x) => (v_i64(&x, "metric") as u32, x["auto"].as_bool().unwrap_or(true)),
+            Some(x) => (
+                v_i64(x, "metric") as u32,
+                x["auto"].as_bool().unwrap_or(true),
+            ),
             None => (0, true),
         };
         // 网关取该网卡上有效跃点最低的默认路由
@@ -134,7 +144,12 @@ pub fn parse_snapshot(json: &str) -> Result<ParsedNet, String> {
 
     let default_routes = gateways
         .iter()
-        .map(|g| (v_i64(g, "ifIndex") as u32, v_i64(g, "routeMetric") + v_i64(g, "interfaceMetric")))
+        .map(|g| {
+            (
+                v_i64(g, "ifIndex") as u32,
+                v_i64(g, "routeMetric") + v_i64(g, "interfaceMetric"),
+            )
+        })
         .collect();
     // 每块网卡默认路由的最低 RouteMetric
     let mut default_route_metrics: Vec<(u32, i64)> = Vec::new();
@@ -158,7 +173,12 @@ pub fn parse_snapshot(json: &str) -> Result<ParsedNet, String> {
         })
         .collect();
 
-    Ok(ParsedNet { adapters, default_routes, default_route_metrics, routes: parsed_routes })
+    Ok(ParsedNet {
+        adapters,
+        default_routes,
+        default_route_metrics,
+        routes: parsed_routes,
+    })
 }
 
 /// 按需求校验路由表：默认路由最低有效跃点指向有线，且每条分流规则的路由
@@ -197,7 +217,17 @@ pub fn compute_status(
             let missing: Vec<String> = rules_status
                 .iter()
                 .filter(|r| !r.ok)
-                .map(|r| format!("{}→{}", r.prefix, if r.outlet == "wired" { "有线" } else { "WiFi" }))
+                .map(|r| {
+                    format!(
+                        "{}→{}",
+                        r.prefix,
+                        if r.outlet == "wired" {
+                            "有线"
+                        } else {
+                            "WiFi"
+                        }
+                    )
+                })
                 .collect();
             if missing.is_empty() {
                 format!(
@@ -227,7 +257,7 @@ pub fn compute_status(
     }
 }
 
-fn describe(a: &NetAdapterInfo) -> String {
+pub(crate) fn describe(a: &NetAdapterInfo) -> String {
     format!(
         "{}（ifIndex {}，{}/{}，网关 {}，跃点 {}{}）",
         a.alias,

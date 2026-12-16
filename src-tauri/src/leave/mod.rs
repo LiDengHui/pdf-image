@@ -178,10 +178,7 @@ pub fn validate_config(cfg: &LeaveConfig) -> Result<(), String> {
             }
         }
         if !(record.hours.is_finite() && record.hours > 0.0) {
-            return Err(format!(
-                "{} 的请假时长必须大于 0",
-                kind_label(&record.kind)
-            ));
+            return Err(format!("{} 的请假时长必须大于 0", kind_label(&record.kind)));
         }
     }
 

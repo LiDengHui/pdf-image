@@ -1,6 +1,6 @@
 //! PDF 打印与预览命令。
 
-use crate::progress::TauriProgressSink;
+use crate::preview;
 use crate::{PageSizeDto, PdfPrintPayload, PrintResultDto, RenderedPageDto};
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
@@ -25,11 +25,16 @@ fn print_cache_dir(app: &AppHandle, input: &std::path::Path) -> Result<PathBuf, 
 
 fn fnv1a(path: &[u8], stamp: u64, size: u64) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
-    for byte in path.iter().chain(stamp.to_le_bytes().iter()).chain(size.to_le_bytes().iter()) {
+    for byte in path
+        .iter()
+        .chain(stamp.to_le_bytes().iter())
+        .chain(size.to_le_bytes().iter())
+    {
         hash ^= u64::from(*byte);
         hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
     }
     hash
+}
 
 #[tauri::command]
 pub(crate) async fn pdf_print_page_sizes(input: String) -> Result<Vec<PageSizeDto>, String> {
@@ -68,8 +73,8 @@ pub(crate) async fn pdf_print_render_page(
     tauri::async_runtime::spawn_blocking(move || {
         if target.is_file() {
             // 缓存命中：复用渲染时写入的尺寸信息，必要时读图回退。
-            let (width, height) = pdf_to_image::render::read_image_size(&target)
-                .unwrap_or((width, 0));
+            let (width, height) =
+                pdf_to_image::render::read_image_size(&target).unwrap_or((width, 0));
             return Ok(RenderedPageDto {
                 path: target.to_string_lossy().to_string(),
                 width,
@@ -107,7 +112,10 @@ pub(crate) async fn pdf_print_list_printers() -> Result<Vec<String>, String> {
 }
 
 #[tauri::command]
-pub(crate) async fn pdf_print(app: AppHandle, payload: PdfPrintPayload) -> Result<PrintResultDto, String> {
+pub(crate) async fn pdf_print(
+    app: AppHandle,
+    payload: PdfPrintPayload,
+) -> Result<PrintResultDto, String> {
     let input = PathBuf::from(payload.input);
     let printer = payload.printer.filter(|value| !value.trim().is_empty());
     let copies = payload.copies.unwrap_or(1).max(1);
@@ -160,10 +168,7 @@ pub(crate) async fn preview_operation(
         .path()
         .app_cache_dir()
         .map_err(|error| error.to_string())?;
-    tauri::async_runtime::spawn_blocking(move || {
-        preview::build_preview(&cache_root, payload)
-    })
-    .await
-    .map_err(|error| error.to_string())?
+    tauri::async_runtime::spawn_blocking(move || preview::build_preview(&cache_root, payload))
+        .await
+        .map_err(|error| error.to_string())?
 }
-

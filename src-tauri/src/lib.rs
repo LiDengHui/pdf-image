@@ -10,11 +10,17 @@ mod schedule;
 
 use commands::*;
 
-
-
 mod dto;
 pub(crate) use dto::*;
 
+pub(crate) use leave::LeaveConfig;
+pub(crate) use pdf_to_image::{
+    Cli, Command, CropType, Image2PdfArgs, ImageArgs, ImagePdfPageSize, Mode, Pdf2ImageArgs,
+    PdfArgs, ThreadCount,
+};
+pub(crate) use schedule::ScheduleConfig;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -74,6 +80,12 @@ pub fn run() {
             image_crop,
             md2docx,
             md2pdf,
+            md_text_to_html,
+            html_text_to_md,
+            docx_to_html,
+            docx_to_md,
+            md_text_to_docx,
+            write_text_file,
             add_path,
             select_file,
             select_files,
@@ -87,13 +99,13 @@ pub fn run() {
             leave_load,
             leave_save,
             leave_parse_records,
-            net_split::net_split_adapters,
-            net_split::net_split_check,
-            net_split::net_split_apply,
-            net_split::net_split_status,
-            net_split::net_split_restore,
-            net_split::net_split_set_static_ip,
-            net_split::net_split_audit,
+            net_split::commands::net_split_adapters,
+            net_split::commands::net_split_check,
+            net_split::commands::net_split_apply,
+            net_split::commands::net_split_status,
+            net_split::commands::net_split_restore,
+            net_split::commands::net_split_set_static_ip,
+            net_split::commands::net_split_audit,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

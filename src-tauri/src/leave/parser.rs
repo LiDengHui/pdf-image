@@ -32,10 +32,7 @@ struct RawBlock {
 
 /// 去掉行尾的冒号与空白，便于匹配字段名
 fn normalize_label(line: &str) -> String {
-    line.trim()
-        .trim_end_matches([':', '：'])
-        .trim()
-        .to_string()
+    line.trim().trim_end_matches([':', '：']).trim().to_string()
 }
 
 fn classify(label: &str) -> Option<Field> {
@@ -72,8 +69,8 @@ fn parse_datetime(raw: &str) -> Result<(String, String), String> {
     let time = if time_part.is_empty() {
         "00:00".to_string()
     } else {
-        let (h, m) = parse_time_loose(time_part)
-            .ok_or_else(|| format!("时间格式应为「HH:MM」：{raw}"))?;
+        let (h, m) =
+            parse_time_loose(time_part).ok_or_else(|| format!("时间格式应为「HH:MM」：{raw}"))?;
         format!("{h:02}:{m:02}")
     };
     Ok((date.format("%Y-%m-%d").to_string(), time))
@@ -148,7 +145,7 @@ fn finish_block(block: RawBlock, hours_per_day: f64, index: usize) -> Result<Par
         },
     };
 
-    if !(hours > 0.0) {
+    if hours.is_nan() || hours <= 0.0 {
         return Err(format!("第 {index} 条的请假时长必须大于 0"));
     }
 
@@ -208,7 +205,11 @@ pub fn parse_pasted(text: &str, hours_per_day: f64) -> Result<Vec<ParsedLeave>, 
 
         // 遇到新的「请假类型」说明上一条记录结束
         if field == Field::Kind && started {
-            records.push(finish_block(std::mem::take(&mut cur), hpd, records.len() + 1)?);
+            records.push(finish_block(
+                std::mem::take(&mut cur),
+                hpd,
+                records.len() + 1,
+            )?);
         }
         started = true;
         match field {
@@ -225,8 +226,10 @@ pub fn parse_pasted(text: &str, hours_per_day: f64) -> Result<Vec<ParsedLeave>, 
     }
 
     if records.is_empty() {
-        return Err("没有解析到请假记录，请确认粘贴内容包含「请假类型 / 开始时间 / 结束时间 / 请假时长」".into());
+        return Err(
+            "没有解析到请假记录，请确认粘贴内容包含「请假类型 / 开始时间 / 结束时间 / 请假时长」"
+                .into(),
+        );
     }
     Ok(records)
 }
-

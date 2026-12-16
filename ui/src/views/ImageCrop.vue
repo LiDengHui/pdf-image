@@ -168,22 +168,12 @@ async function runCrop() {
       </div>
     </div>
 
-    <div v-if="previewError" class="preview-error muted-text">
-      预览失败：{{ previewError }}
-    </div>
     <OperationPreview
       :items="previewItems"
       :loading="previewLoading"
+      :error="previewError"
       title="裁剪结果预览"
       @refresh="previewCrop"
     />
   </div>
 </template>
-
-<style scoped>
-.preview-error {
-  margin-top: 8px;
-  font-size: var(--font-xs);
-  color: var(--danger);
-}
-</style>

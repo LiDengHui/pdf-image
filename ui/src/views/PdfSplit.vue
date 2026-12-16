@@ -124,22 +124,12 @@ async function runSplit() {
       </div>
     </div>
 
-    <div v-if="previewError" class="preview-error muted-text">
-      预览失败：{{ previewError }}
-    </div>
     <OperationPreview
       :items="previewItems"
       :loading="previewLoading"
+      :error="previewError"
       title="拆分结果预览"
       @refresh="previewSplit"
     />
   </div>
 </template>
-
-<style scoped>
-.preview-error {
-  margin-top: var(--space-2);
-  font-size: var(--font-xs);
-  color: var(--danger);
-}
-</style>

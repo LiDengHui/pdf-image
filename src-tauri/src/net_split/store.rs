@@ -19,7 +19,7 @@ fn audit_path(app: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|e| format!("获取配置目录失败: {e}"))
 }
 
-fn save_state(app: &AppHandle, st: &NetSplitState) {
+pub(crate) fn save_state(app: &AppHandle, st: &NetSplitState) {
     let Ok(path) = state_path(app) else { return };
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
@@ -39,19 +39,22 @@ pub fn load_state(app: &AppHandle) -> NetSplitState {
         .unwrap_or_default()
 }
 
-fn append_audit(app: &AppHandle, entry: &AuditEntry) {
+pub(crate) fn append_audit(app: &AppHandle, entry: &AuditEntry) {
     let Ok(path) = audit_path(app) else { return };
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
-        if let Ok(line) = serde_json::to_string(entry) {
-            let _ = writeln!(file, "{line}");
-        }
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        && let Ok(line) = serde_json::to_string(entry)
+    {
+        let _ = writeln!(file, "{line}");
     }
 }
 
-fn read_audit(app: &AppHandle) -> Result<Vec<AuditEntry>, String> {
+pub(crate) fn read_audit(app: &AppHandle) -> Result<Vec<AuditEntry>, String> {
     let path = audit_path(app)?;
     let text = std::fs::read_to_string(&path).unwrap_or_default();
     Ok(text

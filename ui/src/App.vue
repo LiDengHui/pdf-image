@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, provide, ref, watch } from "vue";
+import { computed, provide, watch } from "vue";
 import { useRoute } from "vue-router";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import zhCn from "element-plus/es/locale/lang/zh-cn";
 import { ElNotification } from "element-plus";
-import { setRouteGuards } from "./router";
 import AppSidebar from "./components/AppSidebar.vue";
 import ActivityBar from "./components/ActivityBar.vue";
 import CommandPalette from "./components/CommandPalette.vue";
@@ -130,14 +129,6 @@ provide("running", running);
 provide("pushLog", pushLog);
 provide("tasks", tasks);
 provide("setStatus", setStatus);
-
-onMounted(() => {
-  // 任务改为队列后不再阻止切页，守卫只作为占位保持兼容
-  setRouteGuards(
-    () => false,
-    () => undefined,
-  );
-});
 </script>
 
 <template>
