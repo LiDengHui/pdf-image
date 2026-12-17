@@ -4,9 +4,20 @@
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex};
 
-use pdf_to_image::{md_word, AppError};
+use pdf_to_image::{AppError, md_word};
 use tempfile::tempdir;
+
+/// 写入可执行脚本与随后 spawn 之间不能被同进程其它线程的 fork 打断，
+/// 否则子进程会继承写 fd，Linux 上 exec 时会报 ETXTBSY（Text file busy）。
+static SPAWN_LOCK: LazyLock<Mutex<()>> = LazyLock::new(|| Mutex::new(()));
+
+fn spawn_guard() -> std::sync::MutexGuard<'static, ()> {
+    SPAWN_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
 
 /// 假 pandoc：输出收到的参数、`-t` 目标格式，再回显输入文件内容。
 const ECHO_SCRIPT: &str = r#"
@@ -33,6 +44,7 @@ fn fake_pandoc(dir: &Path, body: &str) -> PathBuf {
 
 #[test]
 fn markdown_to_html_uses_gfm_and_returns_pandoc_stdout() {
+    let _guard = spawn_guard();
     let temp = tempdir().expect("temp dir");
     let pandoc = fake_pandoc(temp.path(), ECHO_SCRIPT);
     let html = md_word::markdown_to_html("# 标题\n\n公式 $E=mc^2$", Some(&pandoc))
@@ -49,17 +61,22 @@ fn markdown_to_html_uses_gfm_and_returns_pandoc_stdout() {
 
 #[test]
 fn html_to_markdown_uses_gfm_target() {
+    let _guard = spawn_guard();
     let temp = tempdir().expect("temp dir");
     let pandoc = fake_pandoc(temp.path(), ECHO_SCRIPT);
     let markdown =
         md_word::html_to_markdown("<h1>标题</h1><p>正文</p>", Some(&pandoc)).expect("html to md");
-    assert!(markdown.contains("mode=gfm"), "unexpected output: {markdown}");
+    assert!(
+        markdown.contains("mode=gfm"),
+        "unexpected output: {markdown}"
+    );
     assert!(markdown.contains("-t gfm"), "unexpected output: {markdown}");
     assert!(markdown.contains("<h1>标题</h1>"));
 }
 
 #[test]
 fn docx_to_html_reads_docx_file() {
+    let _guard = spawn_guard();
     let temp = tempdir().expect("temp dir");
     let pandoc = fake_pandoc(temp.path(), ECHO_SCRIPT);
     let docx = temp.path().join("input.docx");
@@ -71,17 +88,22 @@ fn docx_to_html_reads_docx_file() {
 
 #[test]
 fn docx_to_markdown_reads_docx_file() {
+    let _guard = spawn_guard();
     let temp = tempdir().expect("temp dir");
     let pandoc = fake_pandoc(temp.path(), ECHO_SCRIPT);
     let docx = temp.path().join("input.docx");
     std::fs::write(&docx, "docx-bytes").expect("write docx");
     let markdown = md_word::docx_to_markdown(&docx, Some(&pandoc)).expect("docx to md");
-    assert!(markdown.contains("mode=gfm"), "unexpected output: {markdown}");
+    assert!(
+        markdown.contains("mode=gfm"),
+        "unexpected output: {markdown}"
+    );
     assert!(markdown.contains("docx-bytes"));
 }
 
 #[test]
 fn pandoc_failure_is_reported_with_stderr() {
+    let _guard = spawn_guard();
     let temp = tempdir().expect("temp dir");
     let pandoc = fake_pandoc(temp.path(), "echo 'boom' >&2\nexit 2");
     let err = md_word::markdown_to_html("text", Some(&pandoc)).expect_err("must fail");
@@ -93,6 +115,7 @@ fn pandoc_failure_is_reported_with_stderr() {
 
 #[test]
 fn missing_pandoc_is_reported() {
+    let _guard = spawn_guard();
     let temp = tempdir().expect("temp dir");
     let missing = temp.path().join("no-pandoc");
     match md_word::markdown_to_html("text", Some(&missing)) {
@@ -105,6 +128,7 @@ fn missing_pandoc_is_reported() {
 
 #[test]
 fn write_text_file_creates_parent_dirs() {
+    let _guard = spawn_guard();
     let temp = tempdir().expect("temp dir");
     let path = temp.path().join("nested").join("dir").join("out.md");
     md_word::write_text_file(&path, "# 内容").expect("write file");

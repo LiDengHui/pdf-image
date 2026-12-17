@@ -3,6 +3,21 @@ use std::path::{Path, PathBuf};
 use pdf_to_image::word2pdf::{Word2PdfOptions, collect_word_inputs, default_output_for};
 use tempfile::tempdir;
 
+#[cfg(unix)]
+use std::sync::{LazyLock, Mutex};
+
+/// 写入可执行脚本与随后 spawn 之间不能被同进程其它线程的 fork 打断，
+/// 否则子进程会继承写 fd，Linux 上 exec 时会报 ETXTBSY（Text file busy）。
+#[cfg(unix)]
+static SCRIPT_SPAWN_LOCK: LazyLock<Mutex<()>> = LazyLock::new(|| Mutex::new(()));
+
+#[cfg(unix)]
+fn script_spawn_guard() -> std::sync::MutexGuard<'static, ()> {
+    SCRIPT_SPAWN_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 #[test]
 fn default_output_is_sibling_with_same_stem() {
     let input = Path::new("/docs/报告/季度总结.docx");
@@ -85,6 +100,7 @@ fn write_word_file(dir: &Path, name: &str) -> PathBuf {
 #[cfg(unix)]
 #[test]
 fn run_converts_each_docx_to_sibling_pdf_using_fake_pandoc_and_browser() {
+    let _guard = script_spawn_guard();
     use pdf_to_image::progress::NoopProgressSink;
     use pdf_to_image::word2pdf::{Word2PdfOptions, run_with_progress};
     use std::os::unix::fs::PermissionsExt;
@@ -138,6 +154,7 @@ fn run_converts_each_docx_to_sibling_pdf_using_fake_pandoc_and_browser() {
 #[cfg(unix)]
 #[test]
 fn run_skips_existing_pdf_when_requested() {
+    let _guard = script_spawn_guard();
     use pdf_to_image::progress::NoopProgressSink;
     use pdf_to_image::word2pdf::{Word2PdfOptions, run_with_progress};
     use std::os::unix::fs::PermissionsExt;
