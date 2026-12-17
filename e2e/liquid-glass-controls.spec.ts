@@ -18,7 +18,10 @@ test("输入框、选择器使用清透渐变且下拉层使用单层磨砂", as
   await expect(select).toHaveCSS("backdrop-filter", "none");
 
   await page.goto("/#/leave");
-  const selectWithOptions = page.locator(".el-select__wrapper").first();
+  await expect(page.getByRole("heading", { name: "请假登记" })).toBeVisible();
+  const selectWithOptions = page
+    .locator(".result-actions .el-select__wrapper")
+    .first();
   await selectWithOptions.click();
   const dropdown = page.locator(".el-select-dropdown:visible");
   await expect(dropdown).toBeVisible();
