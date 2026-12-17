@@ -3,7 +3,7 @@
 use super::*;
 
 #[cfg(windows)]
-fn build_apply_script(
+pub(crate) fn build_apply_script(
     wired: &NetAdapterInfo,
     wifi: &NetAdapterInfo,
     planned: &[PlannedRoute],
@@ -63,7 +63,7 @@ fn build_apply_script(
 }
 
 #[cfg(windows)]
-fn build_restore_script(snapshot: &ApplySnapshot) -> Result<ActionScript, String> {
+pub(crate) fn build_restore_script(snapshot: &ApplySnapshot) -> Result<ActionScript, String> {
     let mut body = String::new();
     let mut commands = Vec::new();
     body.push_str(&route_snapshot_body("before"));
@@ -111,7 +111,7 @@ fn build_restore_script(snapshot: &ApplySnapshot) -> Result<ActionScript, String
 }
 
 #[cfg(windows)]
-fn build_static_ip_script(payload: &StaticIpPayload) -> Result<ActionScript, String> {
+pub(crate) fn build_static_ip_script(payload: &StaticIpPayload) -> Result<ActionScript, String> {
     let commands = vec![format!(
         "New-NetIPAddress -InterfaceIndex {} -IPAddress {} -PrefixLength {} -DefaultGateway {}",
         payload.if_index, payload.ip, payload.prefix_len, payload.gateway

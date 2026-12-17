@@ -107,6 +107,8 @@ struct ScriptOutcome {
 /// 脚本结果写入 JSON 文件回传。body 中可用变量 $out（结果文件路径）与 $data（结果对象）。
 #[cfg(windows)]
 fn run_action_script(body: &str) -> Result<ScriptOutcome, String> {
+    use std::io::Write;
+
     let temp = std::env::temp_dir();
     let unique = format!(
         "{}-{}",
