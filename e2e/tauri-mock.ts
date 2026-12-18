@@ -120,6 +120,7 @@ export const TAURI_MOCK = `
       case 'md2docx':
       case 'md2pdf':
       case 'add_path':
+      case 'remove_path':
         return state.outputs[cmd] || ('/tmp/mock-' + cmd + '-out.' + (cmd === 'pdf2image' || cmd === 'image_merge' || cmd === 'image_crop' ? 'png' : 'pdf'));
       // 系统类
       case 'schedule_load':

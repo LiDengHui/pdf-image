@@ -30,8 +30,6 @@ jobs:
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: "src-tauri -> target"
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -86,8 +84,6 @@ jobs:
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: "src-tauri -> target"
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -161,6 +157,12 @@ jobs:
             - **macOS Intel**: 下载 `*-x64.dmg`
             - 拖入 Applications。首次打开如提示"来自身份不明的开发者"，右键应用 → 打开（或执行 `xattr -cr /Applications/dhlr.app`）。
             - **Windows**: 下载 `*-setup.exe` 安装。如 SmartScreen 提示，点击"更多信息 → 仍要运行"。
+
+            安装包同时包含 GUI 程序和 `dhlr` 命令：
+
+            - Windows 安装器会自动把 `dhlr` 加入当前用户的 PATH，新开的终端可直接运行 `dhlr`。
+            - macOS 安装后在应用的「系统」页点击「加入 PATH」（需要一次管理员授权），终端即可直接运行 `dhlr`；也可以直接使用 `/Applications/dhlr.app/Contents/MacOS/dhlr`。
+            - 卸载时 Windows 安装器会把 `dhlr` 从 PATH 中移除。
 
             安装包未签名（无证书），功能完整可用。
           files: |

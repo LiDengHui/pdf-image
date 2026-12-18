@@ -1,7 +1,7 @@
 //! 系统命令：拖拽、任务取消、文件选择框、作息时间表与假期配置。
 
 use crate::progress::CANCEL_FLAG;
-use crate::{Cli, Command, LeaveConfig, ScheduleConfig, leave, schedule};
+use crate::{LeaveConfig, ScheduleConfig, leave, schedule};
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::DialogExt;
@@ -24,6 +24,7 @@ pub(crate) async fn cancel_task() -> Result<(), String> {
     let flag =
         CANCEL_FLAG.get_or_init(|| std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)));
     flag.store(true, std::sync::atomic::Ordering::Relaxed);
+    crate::cli_process::kill_running();
     Ok(())
 }
 
@@ -37,13 +38,21 @@ pub(crate) async fn reset_cancel() -> Result<(), String> {
 
 #[tauri::command]
 pub(crate) async fn add_path() -> Result<(), String> {
-    pdf_to_image::run_with_progress(
-        Cli {
-            command: Command::AddPath(pdf_to_image::AddPathArgs::default()),
-        },
-        &pdf_to_image::progress::NoopProgressSink,
-    )
-    .map_err(|e| e.to_string())
+    run_cli_install("add-path").await
+}
+
+#[tauri::command]
+pub(crate) async fn remove_path() -> Result<(), String> {
+    run_cli_install("remove-path").await
+}
+
+async fn run_cli_install(action: &'static str) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::cli_process::run_cli(&[action.to_string()], None)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+    .map(|_| ())
 }
 
 #[tauri::command]

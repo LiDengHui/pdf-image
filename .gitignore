@@ -3,6 +3,7 @@ tools/
 node_modules/
 ui/dist/
 src-tauri/gen/
+src-tauri/binaries/
 output/
 D:/
 .DS_Store

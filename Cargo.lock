@@ -1371,12 +1371,47 @@ dependencies = [
 ]
 
 [[package]]
+name = "dhlr-cli"
+version = "0.3.2"
+dependencies = [
+ "assert_cmd",
+ "clap",
+ "dhlr-core",
+ "image",
+ "justpdf",
+ "lopdf 0.40.0",
+ "serde_json",
+ "tempfile",
+ "zip",
+]
+
+[[package]]
+name = "dhlr-core"
+version = "0.3.2"
+dependencies = [
+ "image",
+ "indicatif",
+ "justpdf",
+ "lopdf 0.40.0",
+ "pdfium-auto",
+ "pdfium-render 0.9.4",
+ "printpdf",
+ "rayon",
+ "resvg",
+ "rusty-mermaid",
+ "tempfile",
+ "thiserror 2.0.21",
+ "winreg",
+ "zip",
+]
+
+[[package]]
 name = "dhlr-tauri"
 version = "0.3.2"
 dependencies = [
  "chrono",
+ "dhlr-core",
  "encoding_rs",
- "pdf-to-image",
  "runas",
  "serde",
  "serde_json",
@@ -4081,28 +4116,6 @@ checksum = "f8ed6a7761f76e3b9f92dfb0a60a6a6477c61024b775147ff0973a02653abaf2"
 dependencies = [
  "digest",
  "hmac",
-]
-
-[[package]]
-name = "pdf-to-image"
-version = "0.3.2"
-dependencies = [
- "assert_cmd",
- "clap",
- "image",
- "indicatif",
- "justpdf",
- "lopdf 0.40.0",
- "pdfium-auto",
- "pdfium-render 0.9.4",
- "printpdf",
- "rayon",
- "resvg",
- "rusty-mermaid",
- "tempfile",
- "thiserror 2.0.21",
- "winreg",
- "zip",
 ]
 
 [[package]]

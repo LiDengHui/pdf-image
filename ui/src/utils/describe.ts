@@ -59,6 +59,8 @@ export function describeCommand(command: string, payload: any): string {
     }
     case "add_path":
       return "写入 PATH";
+    case "remove_path":
+      return "从 PATH 移除";
     default:
       return command;
   }

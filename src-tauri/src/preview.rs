@@ -2,13 +2,12 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{CropType, ImageArgs, PdfArgs};
-use pdf_to_image::{
-    Cli, Command,
+use dhlr_core::image_ops::{CropType, ImageOperation};
+use dhlr_core::pdf_ops::PdfOperation;
+use dhlr_core::{
     print::page_sizes,
     progress::NoopProgressSink,
     render::{read_image_size, render_pages_to_files},
-    run_with_progress,
 };
 
 #[derive(Deserialize, Debug)]
@@ -59,24 +58,14 @@ fn parse_crop_type(t: &str) -> CropType {
     }
 }
 
-fn run_pdf(args: PdfArgs) -> Result<(), String> {
-    run_with_progress(
-        Cli {
-            command: Command::Pdf(args),
-        },
-        &NoopProgressSink,
-    )
-    .map_err(|error| error.to_string())
+fn run_pdf(operation: PdfOperation) -> Result<(), String> {
+    dhlr_core::pdf_ops::run_with_progress(operation, &NoopProgressSink)
+        .map_err(|error| error.to_string())
 }
 
-fn run_image(args: ImageArgs) -> Result<(), String> {
-    run_with_progress(
-        Cli {
-            command: Command::Image(args),
-        },
-        &NoopProgressSink,
-    )
-    .map_err(|error| error.to_string())
+fn run_image(operation: ImageOperation) -> Result<(), String> {
+    dhlr_core::image_ops::run_with_progress(operation, &NoopProgressSink)
+        .map_err(|error| error.to_string())
 }
 
 /// 把 PDF 每页渲染成 JPG 缩略图
@@ -131,12 +120,9 @@ pub fn build_preview(
     match payload {
         PreviewPayload::PdfMerge { inputs } => {
             let out = root.join("merged.pdf");
-            run_pdf(PdfArgs {
-                merge: true,
-                split: false,
+            run_pdf(PdfOperation::Merge {
                 inputs: inputs.into_iter().map(PathBuf::from).collect(),
                 output: out.clone(),
-                pages: None,
             })?;
             render_pdf_pages(&out, "合并结果", &root, "merged", 720, &mut items)?;
             outputs.push(out.to_string_lossy().to_string());
@@ -144,10 +130,8 @@ pub fn build_preview(
         PreviewPayload::PdfSplit { input, pages } => {
             let out_dir = root.join("split");
             std::fs::create_dir_all(&out_dir).map_err(|e| e.to_string())?;
-            run_pdf(PdfArgs {
-                merge: false,
-                split: true,
-                inputs: vec![PathBuf::from(&input)],
+            run_pdf(PdfOperation::Split {
+                input: PathBuf::from(&input),
                 output: out_dir.clone(),
                 pages,
             })?;
@@ -172,16 +156,9 @@ pub fn build_preview(
         }
         PreviewPayload::ImageMerge { inputs } => {
             let out = root.join("merged.png");
-            run_image(ImageArgs {
-                merge: true,
-                crop: false,
+            run_image(ImageOperation::Merge {
                 inputs: inputs.into_iter().map(PathBuf::from).collect(),
                 output: out.clone(),
-                crop_type: None,
-                x: None,
-                y: None,
-                w: None,
-                h: None,
             })?;
             add_image_item(&out, "拼接结果".into(), &mut items);
             outputs.push(out.to_string_lossy().to_string());
@@ -195,16 +172,14 @@ pub fn build_preview(
             h,
         } => {
             let out = root.join("cropped.png");
-            run_image(ImageArgs {
-                merge: false,
-                crop: true,
-                inputs: vec![PathBuf::from(&input)],
+            run_image(ImageOperation::Crop {
+                input: PathBuf::from(&input),
                 output: out.clone(),
-                crop_type: Some(parse_crop_type(&crop_type)),
-                x: Some(x),
-                y: Some(y),
-                w: Some(w),
-                h: Some(h),
+                crop_type: parse_crop_type(&crop_type),
+                x,
+                y,
+                w,
+                h,
             })?;
             add_image_item(&out, "裁剪结果".into(), &mut items);
             outputs.push(out.to_string_lossy().to_string());

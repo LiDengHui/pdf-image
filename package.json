@@ -12,6 +12,7 @@
   "main": "index.js",
   "scripts": {
     "tauri": "tauri",
+    "prepare:cli": "node scripts/prepare-cli.mjs",
     "dev": "vp dev",
     "build": "tauri build",
     "check": "vp check",

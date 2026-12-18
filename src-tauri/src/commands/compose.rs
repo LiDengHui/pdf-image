@@ -14,17 +14,17 @@ pub(crate) async fn pdf_compose(payload: PdfComposePayload) -> Result<(), String
             .into_iter()
             .map(|item| match item {
                 PdfComposeItemPayload::Pdf { doc, page } => {
-                    pdf_to_image::print::ComposeItem::Pdf(pdf_to_image::print::PageRef {
+                    dhlr_core::print::ComposeItem::Pdf(dhlr_core::print::PageRef {
                         doc,
                         page,
                     })
                 }
                 PdfComposeItemPayload::Image { path } => {
-                    pdf_to_image::print::ComposeItem::Image(PathBuf::from(path))
+                    dhlr_core::print::ComposeItem::Image(PathBuf::from(path))
                 }
             })
             .collect::<Vec<_>>();
-        pdf_to_image::print::compose_items(
+        dhlr_core::print::compose_items(
             std::path::Path::new(&payload.primary),
             &payload.extra.iter().map(PathBuf::from).collect::<Vec<_>>(),
             &order,
@@ -167,7 +167,7 @@ pub(crate) async fn ensure_compose_doc(session: String, slot: String) -> Result<
         std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
         let target = dir.join(format!("{}.pdf", compose_session_component(&slot)));
         if !target.exists() {
-            pdf_to_image::print::create_blank_pdf(&target).map_err(|error| error.to_string())?;
+            dhlr_core::print::create_blank_pdf(&target).map_err(|error| error.to_string())?;
         }
         Ok(target.to_string_lossy().to_string())
     })
@@ -192,7 +192,7 @@ pub(crate) async fn pdf_compose_save(
         payload.backup
     );
     tauri::async_runtime::spawn_blocking(move || {
-        use pdf_to_image::print::{ComposeItem, PageRef, compose_items, remap_compose_items};
+        use dhlr_core::print::{ComposeItem, PageRef, compose_items, remap_compose_items};
 
         fn to_items(target: usize, raw: &[PdfComposeItemPayload]) -> Vec<ComposeItem> {
             let items = raw
@@ -250,7 +250,7 @@ pub(crate) async fn pdf_compose_save(
         let mut backups = Vec::new();
         if payload.backup {
             for (_, final_path) in &staged {
-                match pdf_to_image::print::backup_existing(final_path, &stamp) {
+                match dhlr_core::print::backup_existing(final_path, &stamp) {
                     Ok(Some(path)) => {
                         backups.push(path.to_string_lossy().to_string());
                     }

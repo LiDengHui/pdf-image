@@ -2,6 +2,7 @@ use std::sync::Mutex;
 use tauri::Manager;
 
 mod commands;
+mod cli_process;
 mod leave;
 mod net_split;
 mod preview;
@@ -14,10 +15,6 @@ mod dto;
 pub(crate) use dto::*;
 
 pub(crate) use leave::LeaveConfig;
-pub(crate) use pdf_to_image::{
-    Cli, Command, CropType, Image2PdfArgs, ImageArgs, ImagePdfPageSize, Mode, Pdf2ImageArgs,
-    PdfArgs, ThreadCount,
-};
 pub(crate) use schedule::ScheduleConfig;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -87,6 +84,7 @@ pub fn run() {
             md_text_to_docx,
             write_text_file,
             add_path,
+            remove_path,
             select_file,
             select_files,
             select_folder,

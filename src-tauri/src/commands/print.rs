@@ -39,7 +39,7 @@ fn fnv1a(path: &[u8], stamp: u64, size: u64) -> u64 {
 #[tauri::command]
 pub(crate) async fn pdf_print_page_sizes(input: String) -> Result<Vec<PageSizeDto>, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        pdf_to_image::print::page_sizes(std::path::Path::new(&input))
+        dhlr_core::print::page_sizes(std::path::Path::new(&input))
             .map(|sizes| {
                 sizes
                     .into_iter()
@@ -74,7 +74,7 @@ pub(crate) async fn pdf_print_render_page(
         if target.is_file() {
             // 缓存命中：复用渲染时写入的尺寸信息，必要时读图回退。
             let (width, height) =
-                pdf_to_image::render::read_image_size(&target).unwrap_or((width, 0));
+                dhlr_core::render::read_image_size(&target).unwrap_or((width, 0));
             return Ok(RenderedPageDto {
                 path: target.to_string_lossy().to_string(),
                 width,
@@ -83,7 +83,7 @@ pub(crate) async fn pdf_print_render_page(
             });
         }
         let index = page.saturating_sub(1) as usize;
-        let (rendered_width, rendered_height) = pdf_to_image::render::render_page_png(
+        let (rendered_width, rendered_height) = dhlr_core::render::render_page_png(
             std::path::Path::new(&input),
             index,
             width,
@@ -105,7 +105,7 @@ pub(crate) async fn pdf_print_render_page(
 #[tauri::command]
 pub(crate) async fn pdf_print_list_printers() -> Result<Vec<String>, String> {
     tauri::async_runtime::spawn_blocking(|| {
-        pdf_to_image::print::list_printers().map_err(|e| e.to_string())
+        dhlr_core::print::list_printers().map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())?
@@ -122,18 +122,18 @@ pub(crate) async fn pdf_print(
     let cache_root = print_cache_dir(&app, &input)?;
 
     tauri::async_runtime::spawn_blocking(move || {
-        let page_count = pdf_to_image::render::page_count(&input).map_err(|e| e.to_string())?;
-        let pages = pdf_to_image::print::parse_page_ranges(&payload.pages, page_count)
+        let page_count = dhlr_core::render::page_count(&input).map_err(|e| e.to_string())?;
+        let pages = dhlr_core::print::parse_page_ranges(&payload.pages, page_count)
             .map_err(|e| e.to_string())?;
         if pages.is_empty() {
             return Err("请至少选择一页".to_string());
         }
 
         let job = cache_root.join("print-job.pdf");
-        pdf_to_image::print::extract_pages(&input, &pages, &job).map_err(|e| e.to_string())?;
+        dhlr_core::print::extract_pages(&input, &pages, &job).map_err(|e| e.to_string())?;
 
-        let plan = pdf_to_image::print::print_plan(&job, printer.as_deref(), copies);
-        pdf_to_image::print::run_print(&plan).map_err(|e| e.to_string())?;
+        let plan = dhlr_core::print::print_plan(&job, printer.as_deref(), copies);
+        dhlr_core::print::run_print(&plan).map_err(|e| e.to_string())?;
 
         Ok(PrintResultDto {
             printed_pages: pages.len(),

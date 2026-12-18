@@ -11,25 +11,34 @@ const version = ref("0.1.0");
 function runAddPath() {
   runCommand("add_path", {});
 }
+
+function runRemovePath() {
+  runCommand("remove_path", {});
+}
 </script>
 
 <template>
   <div>
     <el-card shadow="never" class="form-card">
       <template #header>系统维护</template>
-      <div class="card-hint">把当前 dhlr 可执行目录加入当前用户的 PATH。</div>
+      <div class="card-hint">
+        把 dhlr 命令安装到终端 PATH，或从 PATH 中移除。
+      </div>
       <el-alert
         type="info"
         :closable="false"
         style="margin-bottom: var(--space-3)"
       >
-        执行后会把 dhlr 所在目录加入当前用户 PATH，新开的终端可以直接运行 dhlr。
-        仅影响当前用户环境变量，不修改系统级 PATH。
+        Windows 会写入当前用户的 PATH 环境变量；macOS 会创建 /usr/local/bin/dhlr
+        链接（需要管理员授权）。安装完成后新开的终端可以直接运行 dhlr。
       </el-alert>
       <div class="action-bar">
         <div class="muted-text">适合首次安装后做一次。</div>
         <el-button type="primary" :loading="running" @click="runAddPath">
           {{ running ? "执行中..." : "加入 PATH" }}
+        </el-button>
+        <el-button :loading="running" @click="runRemovePath">
+          从 PATH 移除
         </el-button>
       </div>
     </el-card>

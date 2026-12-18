@@ -24,10 +24,14 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Run tests
-        run: cargo test
+        run: cargo test -p dhlr-core -p dhlr-cli
 
-      - name: Build release
-        run: cargo build --release
+      - name: Build release CLI
+        run: cargo build --release -p dhlr-cli
+
+      - name: Prepare dhlr sidecar
+        if: matrix.os == 'macos-latest'
+        run: node scripts/prepare-cli.mjs
 
       - name: Check Tauri GUI on macOS
         if: matrix.os == 'macos-latest'

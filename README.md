@@ -23,8 +23,8 @@ Design rationale: [`docs/ui-redesign.md`](docs/ui-redesign.md).
 - `image` supports image merge and shape-based crop workflows.
 - `md2docx` converts Markdown into a Word document with native math and rendered mermaid diagrams.
 - `md2pdf` converts Markdown, Word (`.docx`), and image inputs into a single PDF.
-- `add-path` adds the current `dhlr` executable directory to user `PATH` on Windows only.
-- `dhlr-gui` 是独立的桌面图形界面（基于 Tauri），提供顶部标签页、文件选择器、明显的拖拽投放区和阶段化进度显示。
+- `add-path` installs the bundled `dhlr` executable so the terminal can run `dhlr` directly: it appends the executable directory to the user `PATH` on Windows, and creates a `/usr/local/bin/dhlr` (macOS) or `~/.local/bin/dhlr` (Linux) symlink elsewhere. `remove-path` undoes it.
+- `dhlr-gui` 是独立的桌面图形界面（基于 Tauri），与 `dhlr` 命令共享同一套核心库。
 - Multi-threaded page rendering.
 - Pdfium-backed rendering for stronger text fidelity.
 - Interactive runs show stage-aware progress on `stderr` while rendering, composing, and writing output.
@@ -33,10 +33,16 @@ Design rationale: [`docs/ui-redesign.md`](docs/ui-redesign.md).
 
 ## Installation
 
-Build and install from the project directory:
+The project is a Cargo workspace:
+
+- `crates/dhlr-core` — shared library used by both front ends
+- `crates/dhlr-cli` — the `dhlr` command
+- `src-tauri` — the Tauri desktop GUI (`dhlr-gui`)
+
+Build and install the CLI from the project directory:
 
 ```bash
-cargo install --path . --force
+cargo install --path crates/dhlr-cli --force
 ```
 
 The executable is installed to your Cargo bin directory, typically:
@@ -45,6 +51,8 @@ The executable is installed to your Cargo bin directory, typically:
 - macOS/Linux: `$HOME/.cargo/bin`
 
 Make sure that directory is on your `PATH`.
+
+The desktop installers also ship the `dhlr` command next to the GUI: the Windows installer adds it to the user `PATH` automatically, and on macOS the app's 系统 page has a 「加入 PATH」 button (one-time admin authorization) that links `/usr/local/bin/dhlr` to the bundled binary.
 
 `cargo install` copies only the compiled binary, so the bundled `tools/pandoc/` directory is **not** installed. The `md2docx` and `md2pdf` commands need pandoc; pick one of:
 
@@ -117,6 +125,7 @@ dhlr md2pdf ./notes.md ./appendix.docx ./diagram.png -o ./handbook.pdf
 dhlr md2pdf ./docs -o ./docs.pdf --page-size a4 --margin 20
 dhlr md2pdf ./notes.md -o ./notes.pdf --css ./brand.css
 dhlr add-path
+dhlr remove-path
 ```
 
 Build standalone GUI executable (Tauri):
@@ -127,9 +136,9 @@ pnpm tauri build
 
 Release output (under `target/release/`):
 
-- Windows: `dhlr-tauri.exe`, plus NSIS installer under `target/release/bundle/nsis/`.
-- macOS: `dhlr-tauri`, plus `dhlr.app` and a `.dmg` installer under `target/release/bundle/dmg/`.
-- Linux: `dhlr-tauri`, plus available distribution bundles under `target/release/bundle/`.
+- Windows: `dhlr-gui.exe` plus `dhlr.exe`, and the NSIS installer under `target/release/bundle/nsis/`.
+- macOS: `dhlr-gui` plus `dhlr`, and `dhlr.app` with a `.dmg` installer under `target/release/bundle/dmg/`.
+- Linux: `dhlr-gui` plus `dhlr`, and available distribution bundles under `target/release/bundle/`.
 
 Pre-built installers for macOS (Apple Silicon + Intel `.dmg`) and Windows (`.exe`) are published on the [Releases page](https://github.com/LiDengHui/pdf-image/releases). The installers are unsigned: on macOS, right-click the app → Open (or run `xattr -cr /Applications/dhlr.app`); on Windows, click "More info → Run anyway" if SmartScreen warns.
 
@@ -200,8 +209,8 @@ pnpm install --frozen-lockfile
 Build and test the CLI:
 
 ```bash
-cargo test
-cargo build --release
+cargo test -p dhlr-core -p dhlr-cli
+cargo build --release -p dhlr-cli
 ```
 
 Run or build the Tauri GUI:
@@ -211,12 +220,12 @@ pnpm tauri dev
 pnpm tauri build
 ```
 
-`md2pdf` uses Chrome, Edge, Chromium, or Brave from `/Applications` automatically; set `DHLR_BROWSER` or pass `--browser <path>` to override discovery. `add-path`, Windows context-menu integration, and process management are Windows-only; on macOS those commands return a clear unsupported-platform message. Network-split works on both Windows and macOS: on macOS it reads adapters via `networksetup`/`ifconfig`/`netstat`, applies split routes with `route` + `networksetup -ordernetworkservices`, and prompts once for admin rights via `osascript`.
+`md2pdf` uses Chrome, Edge, Chromium, or Brave from `/Applications` automatically; set `DHLR_BROWSER` or pass `--browser <path>` to override discovery. `add-path` creates `/usr/local/bin/dhlr` (prompting once for admin rights via `osascript` when needed); Windows context-menu integration and process management are Windows-only. Network-split works on both Windows and macOS: on macOS it reads adapters via `networksetup`/`ifconfig`/`netstat`, applies split routes with `route` + `networksetup -ordernetworkservices`, and prompts once for admin rights via `osascript`.
 
 ## Platform notes
 
 - The CLI and Tauri GUI build on Windows, macOS, and Linux.
-- `add-path` updates **user-level** PATH on Windows (`HKCU\\Environment\\Path`) and is unsupported elsewhere.
+- `add-path` updates **user-level** PATH on Windows (`HKCU\Environment\Path`), creates `/usr/local/bin/dhlr` on macOS, and `~/.local/bin/dhlr` on Linux. `remove-path` undoes it.
 - Windows-only GUI features do not affect PDF/image conversion on macOS.
 
 ## Development
@@ -224,11 +233,13 @@ pnpm tauri build
 Run tests:
 
 ```bash
-cargo test
+cargo test -p dhlr-core -p dhlr-cli
 ```
+
+`cargo test -p dhlr-tauri` requires the `dhlr` sidecar to exist first; run `pnpm prepare:cli` to build it.
 
 Build a release binary:
 
 ```bash
-cargo build --release
+cargo build --release -p dhlr-cli
 ```
