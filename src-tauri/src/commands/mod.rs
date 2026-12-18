@@ -22,7 +22,7 @@ pub(crate) use print::{
 pub mod system;
 pub(crate) use process::{kill_processes, query_processes};
 pub(crate) use system::{
-    add_path, cancel_task, dnd_log, leave_load, leave_parse_records, leave_save, remove_path,
-    reset_cancel, schedule_load, schedule_save, schedule_test, select_file, select_files,
-    select_folder, select_save_file, start_drag,
+    add_path, cancel_task, default_crop_output, dnd_log, leave_load, leave_parse_records,
+    leave_save, paste_clipboard, remove_path, reset_cancel, schedule_load, schedule_save,
+    schedule_test, select_file, select_files, select_folder, select_save_file, start_drag,
 };

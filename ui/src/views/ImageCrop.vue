@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { inject } from "vue";
+import { inject, watch } from "vue";
 import type { Ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import FileDropZone from "../components/FileDropZone.vue";
 import SortableFileList from "../components/SortableFileList.vue";
 import OperationPreview from "../components/OperationPreview.vue";
 import { useSessionState } from "../utils/sessionState";
+import { derivedOutputPath } from "../utils/paths";
 import { useHandoffNotice } from "../utils/useHandoffNotice";
 import { useOperationPreview } from "../utils/useOperationPreview";
 
@@ -23,6 +24,17 @@ const cropX = useSessionState("imgCrop.x", "0");
 const cropY = useSessionState("imgCrop.y", "0");
 const cropW = useSessionState("imgCrop.w", "100");
 const cropH = useSessionState("imgCrop.h", "100");
+const cropSquare = useSessionState<boolean>("imgCrop.square", false);
+
+watch(cropW, (value) => {
+  if (cropSquare.value) cropH.value = value;
+});
+watch(cropH, (value) => {
+  if (cropSquare.value) cropW.value = value;
+});
+watch(cropSquare, (on) => {
+  if (on) cropH.value = cropW.value;
+});
 
 const { previewItems, previewLoading, previewError, refreshPreview } =
   useOperationPreview();
@@ -58,15 +70,6 @@ function onCropDrop(files: string[]) {
   cropInputs.value = [...cropInputs.value, ...imgs];
 }
 
-// 多文件时在各自原文件旁生成 <原名>_cropped.png
-function derivedOutput(file: string) {
-  const sep = file.includes("\\") ? "\\" : "/";
-  const dirEnd = Math.max(file.lastIndexOf("\\"), file.lastIndexOf("/"));
-  const dir = dirEnd >= 0 ? file.slice(0, dirEnd) : ".";
-  const base = (file.split(/[\\/]/).pop() || "image").replace(/\.[^.]+$/, "");
-  return `${dir}${sep}${base}_cropped.png`;
-}
-
 // 后端命令为单文件入参，这里逐个文件顺序执行；
 // 指定输出仅对单个文件生效
 async function runCrop() {
@@ -75,7 +78,7 @@ async function runCrop() {
     await runCommand("image_crop", {
       input: file,
       output:
-        single && cropOutput.value ? cropOutput.value : derivedOutput(file),
+        single && cropOutput.value ? cropOutput.value : derivedOutputPath(file),
       crop_type: cropType.value,
       x: parseInt(cropX.value) || 0,
       y: parseInt(cropY.value) || 0,
@@ -90,7 +93,7 @@ async function runCrop() {
   <div>
     <FileDropZone
       title="导入待裁剪图片"
-      hint="拖入一张或多张图片文件，或使用下方按钮选择。"
+      hint="拖入图片、直接 Ctrl/⌘+V 粘贴，或使用下方按钮选择。"
       :chips="['PNG', 'JPG', 'JPEG']"
       @drop="onCropDrop"
     />
@@ -129,6 +132,9 @@ async function runCrop() {
             <el-radio-button value="circle">圆形</el-radio-button>
             <el-radio-button value="ellipse">椭圆</el-radio-button>
           </el-radio-group>
+        </el-form-item>
+        <el-form-item label="正方形">
+          <el-switch v-model="cropSquare" active-text="w = h（1:1）" />
         </el-form-item>
       </el-form>
       <el-form inline label-width="auto">

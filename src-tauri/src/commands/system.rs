@@ -19,6 +19,84 @@ pub(crate) async fn start_drag(app: AppHandle) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+static PASTE_LOCK: Mutex<()> = Mutex::new(());
+
+/// 读取系统剪贴板中的文件或图片：优先返回复制文件的原路径，
+/// 其次把截图/复制图片写成临时 PNG 后返回其路径。
+#[tauri::command]
+pub(crate) async fn paste_clipboard() -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(paste_clipboard_sync)
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+fn paste_clipboard_sync() -> Result<Vec<String>, String> {
+    let _guard = PASTE_LOCK.lock().map_err(|error| error.to_string())?;
+    let mut clipboard = arboard::Clipboard::new().map_err(|error| error.to_string())?;
+
+    if let Ok(files) = clipboard.get().file_list() {
+        let paths: Vec<String> = files
+            .into_iter()
+            .filter(|path| path.exists())
+            .map(|path| path.to_string_lossy().to_string())
+            .collect();
+        if !paths.is_empty() {
+            return Ok(paths);
+        }
+    }
+
+    let Ok(image) = clipboard.get().image() else {
+        return Ok(Vec::new());
+    };
+    let width = u32::try_from(image.width).map_err(|_| "剪贴板图片尺寸无效".to_string())?;
+    let height = u32::try_from(image.height).map_err(|_| "剪贴板图片尺寸无效".to_string())?;
+    let dir = std::env::temp_dir().join("dhlr-paste");
+    std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+    let base = format!("dhlr-paste-{stamp}");
+    let mut output = dir.join(format!("{base}.png"));
+    let mut index = 1;
+    while output.exists() {
+        output = dir.join(format!("{base}-{index}.png"));
+        index += 1;
+    }
+    dhlr_core::image_ops::save_rgba_png(width, height, image.bytes.into_owned(), &output)
+        .map_err(|error| error.to_string())?;
+    Ok(vec![output.to_string_lossy().to_string()])
+}
+
+/// 粘贴到临时目录的图片，默认输出到下载目录，避免裁剪结果留在临时目录里。
+#[tauri::command]
+pub(crate) async fn default_crop_output(
+    app: AppHandle,
+    input: String,
+) -> Result<Option<String>, String> {
+    let path = std::path::Path::new(&input);
+    let in_paste_dir = path
+        .parent()
+        .is_some_and(|parent| parent.ends_with("dhlr-paste"));
+    let is_pasted = path
+        .file_name()
+        .is_some_and(|name| name.to_string_lossy().starts_with("dhlr-paste-"));
+    if !in_paste_dir || !is_pasted {
+        return Ok(None);
+    }
+    let stem = path
+        .file_stem()
+        .map(|stem| stem.to_string_lossy().to_string())
+        .ok_or_else(|| "无法生成输出文件名".to_string())?;
+    let dir = app
+        .path()
+        .download_dir()
+        .or_else(|_| app.path().home_dir())
+        .map_err(|error| error.to_string())?;
+    Ok(Some(
+        dir.join(format!("{stem}_cropped.png"))
+            .to_string_lossy()
+            .to_string(),
+    ))
+}
+
 #[tauri::command]
 pub(crate) async fn cancel_task() -> Result<(), String> {
     let flag =

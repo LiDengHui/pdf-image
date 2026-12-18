@@ -7,6 +7,8 @@ export const TAURI_MOCK = `
   const calls = [];
   const state = {
     selectFiles: [],
+    clipboardPaths: [],
+    cropOutput: null,
     savePath: null,
     folder: null,
     pageSizes: [{ width: 595, height: 842, rotation: 0 }, { width: 595, height: 842, rotation: 0 }],
@@ -44,6 +46,10 @@ export const TAURI_MOCK = `
 
     const payload = args && 'payload' in args ? args.payload : args;
     switch (cmd) {
+      case 'paste_clipboard':
+        return state.clipboardPaths || [];
+      case 'default_crop_output':
+        return state.cropOutput || null;
       case 'select_files': {
         const file = state.selectFiles.shift();
         return file ? [file] : [];

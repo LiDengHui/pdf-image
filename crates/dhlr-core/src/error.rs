@@ -58,6 +58,8 @@ pub enum AppError {
     CropOutOfBounds,
     #[error("image dimensions overflow during merge")]
     MergedImageTooLarge,
+    #[error("invalid RGBA buffer for {width}x{height} image")]
+    InvalidImageBuffer { width: u32, height: u32 },
     #[error("pdf command requires one input file for split mode")]
     InvalidPdfSplitInputCount,
     #[error("pdf command requires at least one input file for merge mode")]

@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 const DND_LOG = "[dnd]";
@@ -24,6 +25,8 @@ let logSink: LogFn | null = null;
 let listening = false;
 let unlisten: (() => void) | null = null;
 let seq = 0;
+let pasteListening = false;
+let pasteBusy = false;
 
 export function setFileDropLogger(fn: LogFn | null) {
   logSink = fn;
@@ -129,6 +132,55 @@ export async function initFileDrop() {
   log("listener registered", { ok: !!unlisten });
 }
 
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+}
+
+/** 把剪贴板文件/图片交给当前页面已注册的 drop 处理器。 */
+export async function pasteClipboardIntoActive(): Promise<string[]> {
+  const reg = current();
+  if (!isTauri() || !reg) return [];
+  if (pasteBusy) return [];
+  pasteBusy = true;
+  try {
+    const paths = await invoke<string[]>("paste_clipboard").catch((error) => {
+      log("paste_clipboard failed", String(error));
+      return [] as string[];
+    });
+    const valid = (paths || []).filter(
+      (path) => typeof path === "string" && path,
+    );
+    if (valid.length && current() === reg) reg.drop(valid);
+    return valid;
+  } finally {
+    pasteBusy = false;
+  }
+}
+
+function onPasteKeydown(event: KeyboardEvent) {
+  if (!isTauri() || event.defaultPrevented) return;
+  if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey)
+    return;
+  if (event.key.toLowerCase() !== "v") return;
+  if (
+    isEditableTarget(event.target) ||
+    isEditableTarget(document.activeElement)
+  )
+    return;
+  if (!current()) return;
+  event.preventDefault();
+  void pasteClipboardIntoActive();
+}
+
+function initFilePaste() {
+  if (pasteListening || !isTauri()) return;
+  pasteListening = true;
+  window.addEventListener("keydown", onPasteKeydown);
+}
+
 /** 每个视图用自己的 key 注册；切换路由时调用 setActiveFileDrop(key)。 */
 export function registerFileDrop(
   key: string,
@@ -147,6 +199,7 @@ export function registerFileDrop(
   });
   if (currentKey === key) log("active handler updated", { key });
   void initFileDrop();
+  initFilePaste();
   return () => {
     log("unregister", { seq: n, key, label });
     const reg = registrations.get(key);
@@ -183,4 +236,8 @@ export function stopFileDrop() {
   registrations.clear();
   currentKey = "";
   listening = false;
+  if (pasteListening) {
+    window.removeEventListener("keydown", onPasteKeydown);
+    pasteListening = false;
+  }
 }

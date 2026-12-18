@@ -1,8 +1,9 @@
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { Ref } from "vue";
-import { convertFileSrc } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { useSessionState } from "../utils/sessionState";
+import { derivedOutputPath } from "../utils/paths";
 import {
   HANDLE_CURSORS,
   HANDLE_HALF,
@@ -13,8 +14,10 @@ import {
   handlePoints,
   hitHandle,
   insideSel,
-  resizeCircle,
+  isSquareLocked,
   resizeRect,
+  resizeSquare,
+  type CropType,
   type DragMode,
   type Rect,
 } from "../utils/imageCrop2";
@@ -28,7 +31,18 @@ export function useImageCrop2() {
 
   const input = useSessionState("imgCrop2.input", "");
   const output = useSessionState("imgCrop2.output", "");
-  const cropType = useSessionState<"rect" | "circle">("imgCrop2.type", "rect");
+  const cropType = useSessionState<CropType>("imgCrop2.type", "square");
+  async function applyPastedOutput(value: string) {
+    const suggestion = await invoke<string | null>("default_crop_output", {
+      input: value,
+    }).catch(() => null);
+    if (suggestion && input.value === value) output.value = suggestion;
+  }
+
+  if (input.value && !output.value) {
+    output.value = derivedOutputPath(input.value);
+    void applyPastedOutput(input.value);
+  }
 
   // 浏览器预览环境下 convertFileSrc 无法加载本地文件，给出提示而不是报错
   const isTauri = "__TAURI_INTERNALS__" in window;
@@ -138,7 +152,7 @@ export function useImageCrop2() {
     const w = displayW.value * 0.6;
     const h = displayH.value * 0.6;
     const side = Math.min(w, h);
-    const r = cropType.value === "circle" ? { w: side, h: side } : { w, h };
+    const r = isSquareLocked(cropType.value) ? { w: side, h: side } : { w, h };
     sel.value = clampRect(
       {
         x: (displayW.value - r.w) / 2,
@@ -177,11 +191,11 @@ export function useImageCrop2() {
   onMounted(() => window.addEventListener("resize", onWindowResize));
   onBeforeUnmount(() => window.removeEventListener("resize", onWindowResize));
 
-  // 切换形状时保留区域中心
+  // 切换形状时保留区域中心；正方形与圆形锁定 1:1
   watch(cropType, (t) => {
     const s = sel.value;
     if (!s || !displayW.value || !displayH.value) return;
-    if (t === "circle" && s.w !== s.h) {
+    if (isSquareLocked(t) && s.w !== s.h) {
       const side = Math.min(s.w, s.h, displayW.value, displayH.value);
       const cx = s.x + s.w / 2;
       const cy = s.y + s.h / 2;
@@ -262,16 +276,9 @@ export function useImageCrop2() {
         displayH.value,
       );
     } else {
-      sel.value =
-        cropType.value === "circle"
-          ? resizeCircle(
-              drag.mode,
-              p,
-              drag.orig,
-              displayW.value,
-              displayH.value,
-            )
-          : resizeRect(drag.mode, p, drag.orig, displayW.value, displayH.value);
+      sel.value = isSquareLocked(cropType.value)
+        ? resizeSquare(drag.mode, p, drag.orig, displayW.value, displayH.value)
+        : resizeRect(drag.mode, p, drag.orig, displayW.value, displayH.value);
     }
   }
 
@@ -296,7 +303,7 @@ export function useImageCrop2() {
     const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
     let w = clamp(s.w * factor, MIN_SIZE, displayW.value);
     let h = clamp(s.h * factor, MIN_SIZE, displayH.value);
-    if (cropType.value === "circle") {
+    if (isSquareLocked(cropType.value)) {
       const side = Math.min(w, h);
       w = side;
       h = side;
@@ -319,8 +326,13 @@ export function useImageCrop2() {
       return null;
     const x = clamp(Math.round(s.x / scale.value), 0, naturalW.value - 1);
     const y = clamp(Math.round(s.y / scale.value), 0, naturalH.value - 1);
-    const w = clamp(Math.round(s.w / scale.value), 1, naturalW.value - x);
-    const h = clamp(Math.round(s.h / scale.value), 1, naturalH.value - y);
+    let w = clamp(Math.round(s.w / scale.value), 1, naturalW.value - x);
+    let h = clamp(Math.round(s.h / scale.value), 1, naturalH.value - y);
+    if (isSquareLocked(cropType.value)) {
+      const side = Math.min(w, h);
+      w = side;
+      h = side;
+    }
     return { x, y, w, h };
   });
 
@@ -356,16 +368,27 @@ export function useImageCrop2() {
 
   function onDropFiles(files: string[]) {
     const img = files.find((f) => /\.(png|jpg|jpeg)$/i.test(f));
-    if (img) input.value = img;
+    if (img) {
+      input.value = img;
+    } else if (files.length) {
+      setStatus("warning", "未识别到图片", "请粘贴或拖入 PNG、JPG 图片。");
+    }
   }
+
+  watch(input, (value) => {
+    output.value = value ? derivedOutputPath(value) : "";
+    if (value) void applyPastedOutput(value);
+  });
 
   function runCrop() {
     const r = naturalRect.value;
-    if (!input.value || !output.value || !r) return;
+    if (!input.value || !r) return;
+    const out = output.value.trim() || derivedOutputPath(input.value);
+    output.value = out;
     runCommand("image_crop", {
       input: input.value,
-      output: output.value,
-      crop_type: cropType.value,
+      output: out,
+      crop_type: cropType.value === "circle" ? "circle" : "rect",
       x: r.x,
       y: r.y,
       w: r.w,

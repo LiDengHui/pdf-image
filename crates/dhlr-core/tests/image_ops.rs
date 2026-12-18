@@ -1,10 +1,23 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use image::{ImageBuffer, Rgba};
+use dhlr_core::image_ops::{CropType, ImageOperation, run_with_progress, save_rgba_png};
 use dhlr_core::progress::NoopProgressSink;
-use dhlr_core::image_ops::{CropType, ImageOperation, run_with_progress};
+use image::{ImageBuffer, Rgba};
 use tempfile::tempdir;
+
+#[test]
+fn saves_rgba_buffer_as_png() {
+    let temp = tempdir().expect("temp dir");
+    let output = temp.path().join("pasted.png");
+
+    save_rgba_png(2, 1, vec![255, 0, 0, 255, 0, 255, 0, 128], &output).expect("png saved");
+
+    let image = image::open(output).expect("png readable").to_rgba8();
+    assert_eq!(image.dimensions(), (2, 1));
+    assert_eq!(image.get_pixel(0, 0).0, [255, 0, 0, 255]);
+    assert_eq!(image.get_pixel(1, 0).0, [0, 255, 0, 128]);
+}
 
 #[test]
 fn merge_images_vertically_preserves_order_and_dimensions() {

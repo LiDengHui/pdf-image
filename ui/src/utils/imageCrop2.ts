@@ -7,7 +7,11 @@ export interface Rect {
 
 export type HandleId = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 export type DragMode = "draw" | "move" | HandleId;
-export type CropType = "rect" | "circle";
+export type CropType = "rect" | "square" | "circle";
+
+export function isSquareLocked(cropType: CropType) {
+  return cropType !== "rect";
+}
 
 export const MIN_SIZE = 16; // 最小裁剪尺寸（显示像素）
 export const HANDLE_HIT = 8; // 手柄命中半径
@@ -39,8 +43,8 @@ export function handlePoints(
     { id: "se", x: x + w, y: y + h },
     { id: "sw", x, y: y + h },
   ];
-  // 圆形模式只保留四角手柄，保持 1:1 等比
-  if (cropType === "circle") return corners;
+  // 正方形/圆形只保留四角手柄，保持 1:1 等比
+  if (isSquareLocked(cropType)) return corners;
   return [
     ...corners,
     { id: "n", x: x + w / 2, y },
@@ -109,7 +113,7 @@ export function drawFrom(
   displayH: number,
 ): Rect {
   const p = clampPoint(raw, displayW, displayH);
-  if (cropType === "circle") {
+  if (isSquareLocked(cropType)) {
     // 锁定 1:1，以锚点为角、沿拖动方向扩展
     const dirX = p.x >= anchor.x ? 1 : -1;
     const dirY = p.y >= anchor.y ? 1 : -1;
@@ -134,7 +138,7 @@ export function drawFrom(
   return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
 }
 
-// 方形：按手柄方向自由调整宽高
+// 矩形：按手柄方向自由调整宽高
 export function resizeRect(
   mode: HandleId,
   raw: { x: number; y: number },
@@ -154,8 +158,8 @@ export function resizeRect(
   return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
 }
 
-// 圆形：以被拖手柄的对角为锚点，保持 1:1
-export function resizeCircle(
+// 正方形/圆形：以被拖手柄的对角为锚点，保持 1:1
+export function resizeSquare(
   mode: HandleId,
   raw: { x: number; y: number },
   orig: Rect,

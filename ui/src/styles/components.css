@@ -134,6 +134,7 @@
   background: var(--surface-subtle);
 }
 .drop-zone.compact .drop-zone-hint,
+.drop-zone.compact .drop-zone-paste-hint,
 .drop-zone.compact .drop-zone-chips,
 .drop-zone.compact .drop-zone-icon {
   display: none;
@@ -148,6 +149,10 @@
 .drop-zone-hint {
   font-size: var(--font-sm);
   color: var(--muted);
+}
+.drop-zone-paste-hint {
+  font-size: var(--font-sm);
+  color: var(--accent);
 }
 .drop-zone-chips {
   display: flex;

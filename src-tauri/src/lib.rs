@@ -85,6 +85,8 @@ pub fn run() {
             write_text_file,
             add_path,
             remove_path,
+            paste_clipboard,
+            default_crop_output,
             select_file,
             select_files,
             select_folder,

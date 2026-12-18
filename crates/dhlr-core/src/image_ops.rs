@@ -226,6 +226,14 @@ fn collect_from_directory(directory: &Path) -> Result<Vec<PathBuf>> {
     Ok(images)
 }
 
+pub fn save_rgba_png(width: u32, height: u32, rgba: Vec<u8>, output: &Path) -> Result<()> {
+    let image = RgbaImage::from_raw(width, height, rgba)
+        .ok_or(AppError::InvalidImageBuffer { width, height })?;
+    ensure_output_parent(output)?;
+    image.save(output)?;
+    Ok(())
+}
+
 fn validate_image_file(path: &Path) -> Result<PathBuf> {
     if !path.exists() || !path.is_file() || !is_supported_image(path) {
         return Err(AppError::UnsupportedImageCommandInput(path.to_path_buf()));
