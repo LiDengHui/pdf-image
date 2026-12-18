@@ -136,7 +136,7 @@ pub fn run_with_progress(args: Md2PdfOptions, progress: &dyn ProgressSink) -> Re
     let mut sections = Vec::with_capacity(total_inputs);
     for (index, input) in inputs.iter().enumerate() {
         let part_path = work_dir.path().join(format!("part-{index}.html"));
-        convert_input(&pandoc, input, work_dir.path(), index, &part_path)?;
+        convert_input(&pandoc, input, work_dir.path(), index, &part_path, None)?;
         sections.push(extract_body(&fs::read_to_string(&part_path)?));
         progress.on_event(ProgressEvent::InputConverted(PageProgress {
             completed_items: index + 1,
@@ -185,12 +185,13 @@ pub(crate) fn convert_single_input_html(
     work_dir: &Path,
     index: usize,
     output: &Path,
+    resource_dir_override: Option<&Path>,
 ) -> Result<()> {
     let input = InputFile {
         path: input.to_path_buf(),
         kind,
     };
-    convert_input(pandoc, &input, work_dir, index, output)
+    convert_input(pandoc, &input, work_dir, index, output, resource_dir_override)
 }
 
 fn convert_input(
@@ -199,6 +200,7 @@ fn convert_input(
     work_dir: &Path,
     index: usize,
     output: &Path,
+    resource_dir_override: Option<&Path>,
 ) -> Result<()> {
     let markdown_path = work_dir.join(format!("source-{index}.md"));
     let mut extra_args = Vec::<String>::new();
@@ -232,12 +234,16 @@ fn convert_input(
         ));
     }
 
-    let resource_dir = input
-        .path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
+    let resource_dir = resource_dir_override
         .map(Path::to_path_buf)
-        .unwrap_or_else(|| PathBuf::from("."));
+        .unwrap_or_else(|| {
+            input
+                .path
+                .parent()
+                .filter(|parent| !parent.as_os_str().is_empty())
+                .map(Path::to_path_buf)
+                .unwrap_or_else(|| PathBuf::from("."))
+        });
 
     run_pandoc(
         pandoc,

@@ -5,6 +5,8 @@ use crate::browser::find_browser;
 use crate::md2pdf::{InputKind, build_document, convert_single_input_html, print_to_pdf};
 use crate::pandoc::find_pandoc;
 use crate::progress::{PageProgress, ProgressEvent, ProgressSink};
+use crate::word_layout;
+use crate::word_toc;
 use crate::{AppError, Result};
 
 const WORD_EXTENSIONS: &[&str] = &["docx"];
@@ -153,16 +155,56 @@ pub fn run_with_progress(
 
         let work_dir = tempfile::tempdir()?;
         let part = work_dir.path().join("part.html");
+        let layout = word_layout::analyze_docx(input);
+        let marked = work_dir.path().join("word-input.docx");
+        let (pandoc_input, toc_plan) = match word_layout::write_marked_docx(input, &marked) {
+            Ok(result) if result.changed => (marked, result.toc),
+            _ => (input.clone(), None),
+        };
+        let resource_dir = input
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| PathBuf::from("."));
         convert_single_input_html(
             &pandoc,
-            input,
+            &pandoc_input,
             InputKind::Word,
             work_dir.path(),
             index,
             &part,
+            Some(&resource_dir),
         )?;
 
         let section = crate::md2pdf::extract_body(&fs::read_to_string(&part)?);
+        let section = if let Some(toc) = toc_plan.as_ref() {
+            toc.apply_to_html(&section)
+        } else {
+            section
+        };
+        let (section, layout_css) = match layout {
+            Some(layout) => {
+                let wrapped = match word_layout::split_sections(&section, layout.sections.len()) {
+                    Some(chunks) => word_layout::wrap_sections(&chunks),
+                    None => word_layout::cleanup_markers(&section),
+                };
+                let css = word_layout::build_word_extra_css(
+                    &layout,
+                    options.page_size.clone(),
+                    options.margin,
+                );
+                (wrapped, Some(css))
+            }
+            None => (section, None),
+        };
+        let mut extra_css = String::new();
+        if let Some(css) = layout_css {
+            extra_css.push_str(&css);
+        }
+        if let Some(toc) = toc_plan.as_ref() {
+            extra_css.push_str(&toc.style_css);
+            extra_css.push('\n');
+        }
         let title = input
             .file_stem()
             .and_then(|stem| stem.to_str())
@@ -173,10 +215,19 @@ pub fn run_with_progress(
             &[section],
             options.page_size.clone(),
             options.margin,
-            None,
+            (!extra_css.is_empty()).then_some(extra_css.as_str()),
         );
         let html_path = work_dir.path().join("document.html");
         fs::write(&html_path, &document)?;
+        if let Some(toc) = toc_plan.as_ref()
+            && toc.has_entries()
+        {
+            let pass1_pdf = work_dir.path().join("toc-pass1.pdf");
+            print_to_pdf(&browser, &html_path, &pass1_pdf, work_dir.path())?;
+            let pages = word_toc::detect_heading_pages(&pass1_pdf, toc);
+            let finalized = toc.finalize_html(&document, &pages);
+            fs::write(&html_path, &finalized)?;
+        }
 
         if let Some(parent) = output.parent()
             && !parent.as_os_str().is_empty()

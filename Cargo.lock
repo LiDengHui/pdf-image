@@ -1427,6 +1427,7 @@ dependencies = [
  "printpdf",
  "rayon",
  "resvg",
+ "roxmltree 0.21.1",
  "rusty-mermaid",
  "tempfile",
  "thiserror 2.0.21",

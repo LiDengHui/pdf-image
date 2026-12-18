@@ -16,6 +16,8 @@ pub mod print;
 pub mod progress;
 pub mod render;
 pub mod tool_paths;
+mod word_layout;
+mod word_toc;
 pub mod word2pdf;
 
 use std::path::PathBuf;
