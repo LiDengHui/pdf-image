@@ -1,6 +1,6 @@
 [package]
 name = "dhlr-tauri"
-version = "0.4.0"
+version = "0.5.0"
 description = "dhlr GUI built with Tauri"
 edition = "2024"
 
