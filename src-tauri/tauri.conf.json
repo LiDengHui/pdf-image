@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "dhlr",
   "mainBinaryName": "dhlr-gui",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "identifier": "com.dhlx.dhlr",
   "build": {
     "frontendDist": "../ui/dist",

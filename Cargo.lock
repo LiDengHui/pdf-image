@@ -1372,7 +1372,7 @@ dependencies = [
 
 [[package]]
 name = "dhlr-cli"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "assert_cmd",
  "clap",
@@ -1387,7 +1387,7 @@ dependencies = [
 
 [[package]]
 name = "dhlr-core"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "image",
  "indicatif",
@@ -1407,7 +1407,7 @@ dependencies = [
 
 [[package]]
 name = "dhlr-tauri"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "chrono",
  "dhlr-core",
