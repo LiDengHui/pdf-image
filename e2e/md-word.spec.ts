@@ -60,6 +60,100 @@ test("两侧都可以复制内容", async ({ page }) => {
   );
 });
 
+test("复制 Word 时只复制选中部分且带样式", async ({ page }) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/#/md/word-editor");
+  const word = page.locator(".pane-word");
+  await expect(word).toContainText("示例文档");
+  await page.evaluate(() => {
+    const store = window as unknown as {
+      __clipboardWrites: Record<string, string>[];
+    };
+    store.__clipboardWrites = [];
+    const fake = {
+      write: async (items: ClipboardItems) => {
+        const data: Record<string, string> = {};
+        for (const item of items) {
+          for (const type of item.types) {
+            data[type] = await (await item.getType(type)).text();
+          }
+        }
+        store.__clipboardWrites.push(data);
+      },
+      writeText: async (text: string) => {
+        store.__clipboardWrites.push({ "text/plain": text });
+      },
+    };
+    Object.defineProperty(navigator, "clipboard", {
+      value: fake,
+      configurable: true,
+    });
+  });
+  await word.evaluate((el) => {
+    el.innerHTML = "<h1>标题一</h1><p>正文二</p>";
+    const heading = el.querySelector("h1")!.firstChild as Text;
+    const range = document.createRange();
+    range.setStart(heading, 0);
+    range.setEnd(heading, 2);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
+  await page.getByRole("button", { name: "复制" }).nth(1).click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as unknown as { __clipboardWrites: unknown[] })
+            .__clipboardWrites.length,
+      ),
+    )
+    .toBe(1);
+  const written = await page.evaluate(() => {
+    const store = window as unknown as {
+      __clipboardWrites: Record<string, string>[];
+    };
+    return store.__clipboardWrites[store.__clipboardWrites.length - 1] ?? {};
+  });
+  expect(written["text/plain"]).toBe("标题");
+  expect(written["text/html"]).toContain("font-family: Calibri");
+  expect(written["text/html"]).toContain("font-size: 20pt");
+  expect(written["text/html"]).not.toContain("标题一");
+  expect(written["text/html"]).not.toContain("正文二");
+});
+
+test("Word 内直接复制选区会写入带样式的 HTML", async ({ page }) => {
+  await page.goto("/#/md/word-editor");
+  const word = page.locator(".pane-word");
+  await expect(word).toContainText("示例文档");
+  const result = await word.evaluate((el) => {
+    el.innerHTML = "<p>加粗<strong>文字</strong></p>";
+    const node = el.querySelector("strong")!.firstChild as Text;
+    const range = document.createRange();
+    range.setStart(node, 0);
+    range.setEnd(node, 2);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const event = new ClipboardEvent("copy", {
+      bubbles: true,
+      cancelable: true,
+      clipboardData: new DataTransfer(),
+    });
+    el.dispatchEvent(event);
+    return {
+      defaultPrevented: event.defaultPrevented,
+      html: event.clipboardData?.getData("text/html") ?? "",
+      text: event.clipboardData?.getData("text/plain") ?? "",
+    };
+  });
+  expect(result.defaultPrevented).toBe(true);
+  expect(result.text).toBe("文字");
+  expect(result.html).toContain("<strong");
+  expect(result.html).toContain("font-weight: bold");
+  expect(result.html).not.toContain("加粗");
+});
+
 test("导入 Word 文档后两侧同步填充", async ({ page }) => {
   await page.goto("/#/md/word-editor");
   await expect(page.locator(".pane-word")).toContainText("示例文档");

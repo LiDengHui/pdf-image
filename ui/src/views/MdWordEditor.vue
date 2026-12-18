@@ -3,6 +3,11 @@ import { computed, onBeforeUnmount, ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { ElMessage } from "element-plus";
 import { useSessionState } from "../utils/sessionState";
+import {
+  selectionClipboard,
+  wholeWordClipboard,
+  type WordClipboardContent,
+} from "../utils/wordClipboard";
 
 type Mode = "md-word" | "word-md";
 type PaneFormat = "markdown" | "word";
@@ -99,7 +104,51 @@ function onMarkdownInput() {
   schedule(markdownToWord);
 }
 
+let savedWordRange: Range | null = null;
+
+function rangeWithinWord(el: HTMLElement): Range | null {
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
+    return null;
+  }
+  const range = selection.getRangeAt(0);
+  if (!el.contains(range.commonAncestorContainer)) return null;
+  return range;
+}
+
+function rememberWordSelection() {
+  const el = wordEl.value;
+  if (!el) return;
+  const range = rangeWithinWord(el);
+  if (range) savedWordRange = range.cloneRange();
+}
+
+function wordCopyContent(el: HTMLElement): WordClipboardContent {
+  const live = rangeWithinWord(el);
+  if (live) return selectionClipboard(el, live);
+  if (
+    savedWordRange &&
+    !savedWordRange.collapsed &&
+    el.contains(savedWordRange.commonAncestorContainer)
+  ) {
+    return selectionClipboard(el, savedWordRange);
+  }
+  return wholeWordClipboard(el);
+}
+
+function onWordCopy(event: ClipboardEvent) {
+  const el = wordEl.value;
+  if (!el) return;
+  const range = rangeWithinWord(el);
+  if (!range) return;
+  const payload = selectionClipboard(el, range);
+  event.clipboardData?.setData("text/html", payload.html);
+  event.clipboardData?.setData("text/plain", payload.text);
+  event.preventDefault();
+}
+
 function onWordInput() {
+  savedWordRange = null;
   schedule(wordToMarkdown);
 }
 
@@ -113,8 +162,9 @@ async function copy(format: PaneFormat) {
       await navigator.clipboard.writeText(markdown.value);
     } else {
       const el = wordEl.value;
-      const html = el?.innerHTML ?? "";
-      const text = el?.innerText ?? "";
+      const { html, text }: WordClipboardContent = el
+        ? wordCopyContent(el)
+        : { html: "", text: "" };
       if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
         await navigator.clipboard.write([
           new ClipboardItem({
@@ -189,8 +239,12 @@ async function saveMarkdown() {
 }
 
 if (inTauri && !wordHtml.value) void markdownToWord();
+document.addEventListener("selectionchange", rememberWordSelection);
 
-onBeforeUnmount(cancelPending);
+onBeforeUnmount(() => {
+  cancelPending();
+  document.removeEventListener("selectionchange", rememberWordSelection);
+});
 </script>
 
 <template>
@@ -254,6 +308,7 @@ onBeforeUnmount(cancelPending);
           contenteditable="true"
           spellcheck="false"
           @input="onWordInput"
+          @copy="onWordCopy"
         />
       </section>
     </div>
