@@ -165,13 +165,17 @@ provide("setStatus", setStatus);
           <AppSidebar />
         </nav>
         <main class="main-area">
-          <div class="page-head">
-            <h2 class="page-title">{{ route.meta.label }}</h2>
-            <p v-if="route.meta.desc" class="page-desc">
-              {{ route.meta.desc }}
-            </p>
-          </div>
-          <router-view />
+          <GlassScrollbar class="main-scrollbar" height="100%">
+            <div class="main-content">
+              <div class="page-head">
+                <h2 class="page-title">{{ route.meta.label }}</h2>
+                <p v-if="route.meta.desc" class="page-desc">
+                  {{ route.meta.desc }}
+                </p>
+              </div>
+              <router-view />
+            </div>
+          </GlassScrollbar>
         </main>
       </div>
       <ActivityBar />

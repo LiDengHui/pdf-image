@@ -39,7 +39,7 @@ test("根圆角、间距和控件尺寸符合规范", async ({ page }) => {
     "--glass-font-size": "14px",
   });
   await expect(page.locator(".app-titlebar")).toHaveCSS("height", "40px");
-  await expect(page.locator(".main-area")).toHaveCSS(
+  await expect(page.locator(".main-content")).toHaveCSS(
     "padding",
     "24px 24px 88px",
   );
@@ -116,7 +116,7 @@ test("文档卡与缩略图满足同心圆角且页码为 24px", async ({ page }
 test("窄窗口保持一致留白、无横向溢出且 PDF 比例不变", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 900 });
   await gotoCompose(page);
-  await expect(page.locator(".main-area")).toHaveCSS(
+  await expect(page.locator(".main-content")).toHaveCSS(
     "padding",
     "16px 16px 88px",
   );
