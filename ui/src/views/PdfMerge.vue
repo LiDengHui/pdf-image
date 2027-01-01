@@ -63,44 +63,46 @@ function runMerge() {
       @drop="onMergeDrop"
     />
 
-    <el-card shadow="never" class="form-card">
+    <GlassCard shadow="never" class="form-card">
       <template #header>合并文件</template>
       <div class="form-row-btns">
-        <el-button @click="pickFiles">添加 PDF</el-button>
-        <el-button @click="mergeInputs = []">清空</el-button>
+        <GlassButton type="info" @click="pickFiles">添加 PDF</GlassButton>
+        <GlassButton type="info" @click="mergeInputs = []">清空</GlassButton>
       </div>
       <SortableFileList v-model="mergeInputs" />
-      <el-form label-width="80px" style="margin-top: var(--space-3)">
-        <el-form-item label="输出 PDF">
-          <el-input
+      <GlassForm label-width="80px" style="margin-top: var(--space-3)">
+        <GlassFormItem label="输出 PDF">
+          <GlassInput
             v-model="mergeOutput"
             placeholder="选择保存位置"
             clearable
           />
-          <el-button
+          <GlassButton
+            type="info"
             :disabled="running"
             style="margin-left: var(--space-2)"
             @click="onPickMergeSave"
           >
             保存为
-          </el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+          </GlassButton>
+        </GlassFormItem>
+      </GlassForm>
+    </GlassCard>
 
     <div class="action-bar">
       <div class="muted-text">确认顺序无误后开始合并。</div>
       <div class="form-row-btns">
-        <el-button
+        <GlassButton
+          type="info"
           :disabled="mergeInputs.length === 0"
           :loading="previewLoading"
           @click="previewMerge"
         >
           预览结果
-        </el-button>
-        <el-button type="primary" :loading="running" @click="runMerge">
+        </GlassButton>
+        <GlassButton type="primary" :loading="running" @click="runMerge">
           {{ running ? "执行中..." : "开始执行" }}
-        </el-button>
+        </GlassButton>
       </div>
     </div>
 

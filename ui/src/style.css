@@ -2,17 +2,17 @@
    dhlr 全局样式入口。
 
    样式按职责拆分到 styles/ 下，@import 顺序即为层叠顺序，勿调整：
-   tokens → theme → base → components → element-overrides
+   tokens → theme → base → components → glass-overrides
    → preview-effects → motion → responsive → glass
 
-   Element Plus 变量覆盖与毛玻璃规则位于后半段，必须最后加载，
-   否则会被组件库默认样式覆盖导致层叠失效。
+   界面组件使用 @dhlx/glass-ui 默认风格，glass-overrides 只做必要的
+   项目级对齐；glass.css 中的毛玻璃规则必须最后加载，避免被组件库默认样式覆盖。
    ========================================================================== */
 @import "./styles/tokens.css";
 @import "./styles/theme.css";
 @import "./styles/base.css";
 @import "./styles/components.css";
-@import "./styles/element-overrides.css";
+@import "./styles/glass-overrides.css";
 @import "./styles/preview-effects.css";
 @import "./styles/motion.css";
 @import "./styles/responsive.css";

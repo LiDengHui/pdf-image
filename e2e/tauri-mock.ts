@@ -65,7 +65,12 @@ export const TAURI_MOCK = `
       case 'pdf_print_list_printers':
         return ['Mock Printer'];
       case 'pdf_print':
-        return { silent: false, output: '/tmp/mock-printed.pdf' };
+        return {
+          printed_pages: 1,
+          printer: null,
+          silent: false,
+          hint: null,
+        };
       case 'file_signature': {
         const p = (args && args.path) || '';
         const sig = state.signatures[p];

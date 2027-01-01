@@ -64,41 +64,42 @@ async function runConvert() {
       @drop="onMdDrop"
     />
 
-    <el-card shadow="never" class="form-card">
+    <GlassCard shadow="never" class="form-card">
       <template #header>文件</template>
       <div class="form-row-btns">
-        <el-button @click="onPickMdFiles">添加文件</el-button>
-        <el-button @click="mdInputs = []">清空</el-button>
+        <GlassButton type="info" @click="onPickMdFiles">添加文件</GlassButton>
+        <GlassButton type="info" @click="mdInputs = []">清空</GlassButton>
       </div>
       <SortableFileList v-model="mdInputs" />
-      <el-form label-width="80px" style="margin-top: var(--space-3)">
-        <el-form-item label="输出文件">
-          <el-input
+      <GlassForm label-width="80px" style="margin-top: var(--space-3)">
+        <GlassFormItem label="输出文件">
+          <GlassInput
             v-model="mdOutput"
             placeholder="仅单文件时生效；多文件各自输出同目录同名 .docx"
             clearable
           />
-          <el-button
+          <GlassButton
+            type="info"
             :disabled="running"
             style="margin-left: var(--space-2)"
             @click="onPickOutputFile"
           >
             选择文件
-          </el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+          </GlassButton>
+        </GlassFormItem>
+      </GlassForm>
+    </GlassCard>
 
     <div class="action-bar">
       <div class="muted-text">多个文件将按列表顺序逐个转换。</div>
-      <el-button
+      <GlassButton
         type="primary"
         :loading="running"
         :disabled="mdInputs.length === 0"
         @click="runConvert"
       >
         {{ running ? "执行中..." : "开始转换" }}
-      </el-button>
+      </GlassButton>
     </div>
   </div>
 </template>

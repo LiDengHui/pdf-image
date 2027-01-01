@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
-import { ElMessage } from "element-plus";
+import { toast } from "../utils/feedback";
 import { useSessionState } from "../utils/sessionState";
 import {
   selectionClipboard,
@@ -10,6 +10,10 @@ import {
 } from "../utils/wordClipboard";
 
 type Mode = "md-word" | "word-md";
+const modeOptions = [
+  { label: "Markdown → Word", value: "md-word" },
+  { label: "Word → Markdown", value: "word-md" },
+];
 type PaneFormat = "markdown" | "word";
 
 const SAMPLE_MARKDOWN = `# 示例文档
@@ -176,9 +180,9 @@ async function copy(format: PaneFormat) {
         await navigator.clipboard.writeText(text);
       }
     }
-    ElMessage.success("已复制");
+    toast.success("已复制");
   } catch {
-    ElMessage.error("复制失败");
+    toast.error("复制失败");
   }
 }
 
@@ -212,7 +216,7 @@ async function saveWord() {
   error.value = "";
   try {
     await invoke("md_text_to_docx", { markdown: markdown.value, output: path });
-    ElMessage.success("已保存 Word 文档");
+    toast.success("已保存 Word 文档");
   } catch (e) {
     error.value = String(e);
   } finally {
@@ -230,7 +234,7 @@ async function saveMarkdown() {
   error.value = "";
   try {
     await invoke("write_text_file", { path, content: markdown.value });
-    ElMessage.success("已保存 Markdown");
+    toast.success("已保存 Markdown");
   } catch (e) {
     error.value = String(e);
   } finally {
@@ -250,22 +254,31 @@ onBeforeUnmount(() => {
 <template>
   <div class="editor-view">
     <div class="editor-toolbar form-card">
-      <el-radio-group v-model="mode">
-        <el-radio-button value="md-word">Markdown → Word</el-radio-button>
-        <el-radio-button value="word-md">Word → Markdown</el-radio-button>
-      </el-radio-group>
+      <GlassSegmented v-model="mode" :options="modeOptions" />
       <div class="editor-actions">
         <span v-if="converting" class="muted-text">转换中…</span>
         <span v-if="error" class="editor-error" :title="error">{{
           error
         }}</span>
-        <el-button size="small" @click="importWord">导入 Word</el-button>
-        <el-button size="small" :loading="saving" @click="saveWord">
+        <GlassButton type="info" size="small" @click="importWord"
+          >导入 Word</GlassButton
+        >
+        <GlassButton
+          type="info"
+          size="small"
+          :loading="saving"
+          @click="saveWord"
+        >
           保存为 Word
-        </el-button>
-        <el-button size="small" :loading="saving" @click="saveMarkdown">
+        </GlassButton>
+        <GlassButton
+          type="info"
+          size="small"
+          :loading="saving"
+          @click="saveMarkdown"
+        >
           保存为 Markdown
-        </el-button>
+        </GlassButton>
       </div>
     </div>
 
@@ -288,11 +301,16 @@ onBeforeUnmount(() => {
                 : "源文本，可直接编辑"
             }}
           </span>
-          <el-button text size="small" @click="copy(pane.format)">
+          <GlassButton
+            type="info"
+            class="btn-text"
+            size="small"
+            @click="copy(pane.format)"
+          >
             复制
-          </el-button>
+          </GlassButton>
         </header>
-        <textarea
+        <GlassTextarea
           v-if="pane.format === 'markdown'"
           v-model="markdown"
           class="pane-md"
@@ -375,19 +393,32 @@ onBeforeUnmount(() => {
   margin-right: auto;
   font-size: var(--font-xs);
 }
-.pane-md {
+.editor-pane .pane-md.gu-textarea {
+  display: flex;
   flex: 1;
   width: 100%;
   min-height: 0;
   padding: 14px 16px;
   border: none;
+  border-radius: 0;
   outline: none;
-  resize: none;
   background: transparent;
+  box-shadow: none;
+  color: var(--text);
+}
+.editor-pane .pane-md.gu-textarea:hover,
+.editor-pane .pane-md.gu-textarea:focus {
+  border: none;
+  box-shadow: none;
+}
+.editor-pane .pane-md :deep(.gu-textarea__inner) {
+  flex: 1;
+  min-height: 0;
   color: var(--text);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 13px;
   line-height: 1.7;
+  resize: none;
 }
 .pane-word {
   flex: 1;

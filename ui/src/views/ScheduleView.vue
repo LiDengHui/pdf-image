@@ -2,13 +2,15 @@
 import {
   ref,
   reactive,
+  computed,
   watch,
   onMounted,
   onBeforeUnmount,
   nextTick,
 } from "vue";
 import { invoke } from "@tauri-apps/api/core";
-import { Plus, Delete, RefreshLeft, Bell } from "@element-plus/icons-vue";
+import { toast } from "../utils/feedback";
+import AppIcon from "../components/AppIcon.vue";
 
 interface ScheduleItem {
   time: string;
@@ -46,6 +48,23 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
 const enabledCount = () => cfg.items.filter((i) => i.enabled).length;
 
+const workdaysOptions = [
+  { label: "每天", value: "false" },
+  { label: "仅工作日（周一~周五）", value: "true" },
+];
+const workdaysModel = computed({
+  get: () => String(cfg.workdays_only),
+  set: (v: string) => {
+    cfg.workdays_only = v === "true";
+  },
+});
+const columns = [
+  { prop: "time", label: "时间", width: 180 },
+  { prop: "label", label: "提醒内容" },
+  { prop: "enabled", label: "启用", width: 90, align: "center" as const },
+  { prop: "actions", label: "操作", width: 90, align: "center" as const },
+];
+
 async function load() {
   try {
     const saved = await invoke<ScheduleConfig>("schedule_load");
@@ -53,7 +72,7 @@ async function load() {
     cfg.workdays_only = saved.workdays_only;
     cfg.items = saved.items;
   } catch (e: any) {
-    ElMessage.error(typeof e === "string" ? e : e?.message || String(e));
+    toast.error(typeof e === "string" ? e : e?.message || String(e));
   } finally {
     loaded.value = true;
     // 等本次赋值触发的 watch 回调走完再开启自动保存
@@ -71,7 +90,7 @@ function scheduleSave() {
     try {
       await invoke("schedule_save", { cfg: JSON.parse(JSON.stringify(cfg)) });
     } catch (e: any) {
-      ElMessage.error(typeof e === "string" ? e : e?.message || String(e));
+      toast.error(typeof e === "string" ? e : e?.message || String(e));
     } finally {
       saving.value = false;
     }
@@ -103,9 +122,9 @@ async function sendTest() {
   testing.value = true;
   try {
     await invoke("schedule_test");
-    ElMessage.success("测试提醒已发送：系统通知可用时弹出，应用内提醒已显示");
+    toast.success("测试提醒已发送：系统通知可用时弹出，应用内提醒已显示");
   } catch (e: any) {
-    ElMessage.error(typeof e === "string" ? e : e?.message || String(e));
+    toast.error(typeof e === "string" ? e : e?.message || String(e));
   } finally {
     testing.value = false;
   }
@@ -119,7 +138,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div>
-    <el-card shadow="never" class="form-card">
+    <GlassCard shadow="never" class="form-card">
       <template #header>
         <div class="result-header">
           <span>作息时间表</span>
@@ -135,101 +154,86 @@ onBeforeUnmount(() => {
         到点会弹出系统通知与应用内通知。提醒点可增删、改时间与文案。
       </div>
 
-      <el-alert
+      <GlassAlert
         type="warning"
         :closable="false"
         style="margin-bottom: var(--space-3)"
-      >
-        提醒由后台定时引擎触发，需要应用保持运行（可最小化，但请勿完全退出）。
-        安装版应用会弹出系统通知；开发模式下系统通知可能受系统限制，应用内提醒不受影响。
-      </el-alert>
+        title="提醒由后台定时引擎触发，需要应用保持运行（可最小化，但请勿完全退出）。安装版应用会弹出系统通知；开发模式下系统通知可能受系统限制，应用内提醒不受影响。"
+      />
 
       <div class="schedule-toolbar">
         <div class="toolbar-left">
-          <el-switch
-            v-model="cfg.enabled"
-            active-text="启用作息提醒"
-            inactive-text="已停用"
-            inline-prompt
-          />
-          <el-radio-group
-            v-model="cfg.workdays_only"
+          <GlassSwitch v-model="cfg.enabled" />
+          <span class="muted-text">{{
+            cfg.enabled ? "启用作息提醒" : "已停用"
+          }}</span>
+          <GlassSegmented
+            v-model="workdaysModel"
+            :options="workdaysOptions"
             style="margin-left: var(--space-4)"
-          >
-            <el-radio-button :value="false">每天</el-radio-button>
-            <el-radio-button :value="true"
-              >仅工作日（周一~周五）</el-radio-button
-            >
-          </el-radio-group>
+          />
         </div>
         <div class="toolbar-right">
-          <el-button :icon="Plus" @click="addItem">新增提醒</el-button>
-          <el-button :icon="RefreshLeft" @click="restoreDefaults"
-            >恢复默认</el-button
+          <GlassButton type="info" icon="ep:plus" @click="addItem"
+            >新增提醒</GlassButton
           >
-          <el-button
+          <GlassButton type="info" @click="restoreDefaults">
+            <AppIcon name="RefreshLeft" />
+            恢复默认
+          </GlassButton>
+          <GlassButton
             type="primary"
-            :icon="Bell"
+            icon="ep:bell"
             :loading="testing"
             @click="sendTest"
           >
             发送测试提醒
-          </el-button>
+          </GlassButton>
         </div>
       </div>
 
-      <el-table
+      <GlassTable
         :data="cfg.items"
+        :columns="columns"
         style="margin-top: var(--space-1)"
         empty-text="暂无提醒点，点击“新增提醒”添加"
       >
-        <el-table-column label="时间" width="180">
-          <template #default="{ row }">
-            <el-time-picker
-              v-model="row.time"
-              value-format="HH:mm"
-              format="HH:mm"
-              placeholder="选择时间"
-              style="width: 120px"
-              :disabled="!cfg.enabled"
-            />
-          </template>
-        </el-table-column>
-        <el-table-column label="提醒内容" min-width="260">
-          <template #default="{ row }">
-            <el-input
-              v-model="row.label"
-              placeholder="例如：上午工作/学习开始"
-              maxlength="60"
-              show-word-limit
-              :disabled="!cfg.enabled"
-            />
-          </template>
-        </el-table-column>
-        <el-table-column label="启用" width="90" align="center">
-          <template #default="{ row }">
-            <el-switch v-model="row.enabled" :disabled="!cfg.enabled" />
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="90" align="center">
-          <template #default="{ $index }">
-            <el-button
-              type="danger"
-              link
-              :icon="Delete"
-              @click="removeItem($index)"
-            >
-              删除
-            </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+        <template #cell-time="{ row }">
+          <GlassTimePicker
+            v-model="row.time"
+            placeholder="选择时间"
+            style="width: 120px"
+            :disabled="!cfg.enabled"
+          />
+        </template>
+        <template #cell-label="{ row }">
+          <GlassInput
+            v-model="row.label"
+            placeholder="例如：上午工作/学习开始"
+            maxlength="60"
+            :disabled="!cfg.enabled"
+          />
+        </template>
+        <template #cell-enabled="{ row }">
+          <GlassSwitch v-model="row.enabled" :disabled="!cfg.enabled" />
+        </template>
+        <template #cell-actions="{ index }">
+          <GlassButton
+            type="danger"
+            class="btn-text"
+            icon="ep:delete"
+            @click="removeItem(index)"
+          >
+            删除
+          </GlassButton>
+        </template>
+      </GlassTable>
 
       <div class="muted-text" style="margin-top: var(--space-2)">
         应用在提醒时间之后（如 09:00
         后才打开）不会补发当天错过的提醒；次日自动恢复。
       </div>
-    </el-card>
+    </GlassCard>
   </div>
 </template>
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { ElMessage } from "element-plus";
+import { toast } from "../utils/feedback";
 import {
   confirmDialog,
   formDialog,
@@ -16,7 +16,7 @@ async function handleConfirm() {
     content: "删除后不可恢复，确定吗？",
   });
   lastResult.value = `确认框：state = ${state}`;
-  if (state === "confirm") ElMessage.success("已确认");
+  if (state === "confirm") toast.success("已确认");
 }
 
 async function handleForm() {
@@ -30,7 +30,7 @@ async function handleForm() {
     state === "confirm"
       ? `输入框：state = confirm, data = 「${data}」`
       : `输入框：state = ${state}`;
-  if (state === "confirm" && data) ElMessage.success(`新名称：${data}`);
+  if (state === "confirm" && data) toast.success(`新名称：${data}`);
 }
 
 async function handleChain() {
@@ -49,7 +49,7 @@ async function handleChain() {
   lastResult.value = `连续调用：第二步 state = ${second.state}`;
   if (second.state === "confirm") {
     lastResult.value = `连续调用：确认使用「${data}」`;
-    ElMessage.success(`已使用：${data}`);
+    toast.success(`已使用：${data}`);
   }
 }
 
@@ -58,7 +58,7 @@ async function handleOnConfirm() {
     formDialog.start({ title: "onConfirm 助手", placeholder: "请输入内容" }),
     (text) => {
       lastResult.value = `onConfirm：仅在 confirm 时执行回调，data = 「${text}」`;
-      ElMessage.success(`回调执行：${text}`);
+      toast.success(`回调执行：${text}`);
     },
   );
   if (!lastResult.value.startsWith("onConfirm")) {
@@ -80,20 +80,22 @@ async function handleNested() {
 
 <template>
   <div class="dialog-demo">
-    <el-card shadow="never">
+    <GlassCard shadow="never">
       <template #header>弹框服务 Demo（统一返回 { state, data }）</template>
       <div class="demo-actions">
-        <el-button type="danger" plain @click="handleConfirm">确认框</el-button>
-        <el-button type="primary" plain @click="handleForm">输入框</el-button>
-        <el-button plain @click="handleChain"
-          >连续调用（输入 → 确认）</el-button
+        <GlassButton type="danger" @click="handleConfirm">确认框</GlassButton>
+        <GlassButton type="primary" @click="handleForm">输入框</GlassButton>
+        <GlassButton type="info" @click="handleChain"
+          >连续调用（输入 → 确认）</GlassButton
         >
-        <el-button plain @click="handleOnConfirm">onConfirm 助手</el-button>
-        <el-button type="warning" plain @click="handleNested"
-          >弹框内再开弹框</el-button
+        <GlassButton type="info" @click="handleOnConfirm"
+          >onConfirm 助手</GlassButton
+        >
+        <GlassButton type="warning" @click="handleNested"
+          >弹框内再开弹框</GlassButton
         >
       </div>
-      <el-alert
+      <GlassAlert
         class="demo-result"
         type="info"
         :closable="false"
@@ -103,7 +105,7 @@ async function handleNested() {
         state 取值：confirm（确认）、cancel（点取消）、close（关闭按钮 / 遮罩 /
         Esc）。
       </p>
-    </el-card>
+    </GlassCard>
   </div>
 </template>
 
@@ -121,7 +123,7 @@ async function handleNested() {
 }
 .demo-hint {
   margin: 8px 0 0;
-  color: var(--el-text-color-secondary);
+  color: var(--text-secondary);
   font-size: 12px;
 }
 </style>

@@ -69,58 +69,62 @@ async function runSplit() {
       @drop="onSplitDrop"
     />
 
-    <el-card shadow="never" class="form-card">
+    <GlassCard shadow="never" class="form-card">
       <template #header>文件与设置</template>
       <div class="form-row-btns">
-        <el-button @click="onPickSplitFiles">添加 PDF</el-button>
-        <el-button @click="splitInputs = []">清空</el-button>
+        <GlassButton type="info" @click="onPickSplitFiles"
+          >添加 PDF</GlassButton
+        >
+        <GlassButton type="info" @click="splitInputs = []">清空</GlassButton>
       </div>
       <SortableFileList v-model="splitInputs" />
-      <el-form label-width="80px" style="margin-top: var(--space-3)">
-        <el-form-item label="页码标记">
-          <el-input
+      <GlassForm label-width="80px" style="margin-top: var(--space-3)">
+        <GlassFormItem label="页码标记">
+          <GlassInput
             v-model="splitPages"
             placeholder="例如 1,3,5（留空逐页拆分）"
             clearable
           />
-        </el-form-item>
-        <el-form-item label="输出目录">
-          <el-input
+        </GlassFormItem>
+        <GlassFormItem label="输出目录">
+          <GlassInput
             v-model="splitOutput"
             placeholder="选择输出目录"
             clearable
           />
-          <el-button
+          <GlassButton
+            type="info"
             :disabled="running"
             style="margin-left: var(--space-2)"
             @click="onPickSplitFolder"
           >
             选择目录
-          </el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+          </GlassButton>
+        </GlassFormItem>
+      </GlassForm>
+    </GlassCard>
 
     <div class="action-bar">
       <div class="muted-text">
         页码留空时默认逐页拆分；多个文件将按列表顺序逐个执行。
       </div>
       <div class="form-row-btns">
-        <el-button
+        <GlassButton
+          type="info"
           :disabled="splitInputs.length === 0"
           :loading="previewLoading"
           @click="previewSplit"
         >
           预览结果
-        </el-button>
-        <el-button
+        </GlassButton>
+        <GlassButton
           type="primary"
           :loading="running"
           :disabled="splitInputs.length === 0"
           @click="runSplit"
         >
           {{ running ? "执行中..." : "开始执行" }}
-        </el-button>
+        </GlassButton>
       </div>
     </div>
 

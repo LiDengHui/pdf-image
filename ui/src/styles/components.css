@@ -1,7 +1,9 @@
 /* ===== 卡片：大部分保持清透，仅用细高光建立边界 ===== */
-.el-card.form-card {
+.form-card.gu-card {
   position: relative;
   isolation: isolate;
+  width: auto;
+  max-width: 100%;
   background:
     var(--form-fill) padding-box,
     var(--core-edge) border-box;
@@ -12,11 +14,13 @@
     0 10px 28px rgba(91, 121, 168, 0.09);
   margin-bottom: 12px;
   overflow: hidden;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   transition:
     border-color var(--duration-fast) var(--ease-standard),
     box-shadow var(--duration-fast) var(--ease-standard);
 }
-.form-card::before {
+.form-card.gu-card::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -32,61 +36,84 @@
   mix-blend-mode: soft-light;
   pointer-events: none;
 }
-.form-card > .el-card__header,
-.form-card > .el-card__body {
+.form-card.gu-card::after {
+  display: none;
+}
+.form-card > .gu-card__header,
+.form-card > .gu-card__body {
   position: relative;
   z-index: 1;
 }
-.form-card .form-card {
+.form-card .form-card.gu-card {
   background: var(--card-clear);
-  border-color: var(--border);
+  border: 1px solid var(--border);
   box-shadow: none;
 }
-.form-card .form-card::before {
+.form-card .form-card.gu-card::before {
   display: none;
 }
-.form-card:hover {
+.form-card.gu-card:hover {
   box-shadow:
     inset 0 1px 0 var(--glass-highlight),
     0 14px 34px rgba(91, 121, 168, 0.12);
 }
-.form-card > .el-card__header {
+.form-card > .gu-card__header {
   padding: 12px 16px;
   font-size: var(--font-base);
   font-weight: 600;
   background: var(--core-head);
   border-bottom: 1px solid var(--border-subtle);
 }
-.form-card > .el-card__body {
+.form-card > .gu-card__header .gu-card__title::before {
+  display: none;
+}
+.form-card > .gu-card__body {
   padding: 16px;
+  color: inherit;
 }
 .form-card + .form-card {
   margin-top: 0;
 }
 
-.form-card .el-form-item {
+.form-card .gu-form-item {
   margin-bottom: 12px;
 }
-.form-card .el-form .el-form-item:last-child {
+.form-card .gu-form .gu-form-item:last-child {
   margin-bottom: 0;
 }
-.form-card .el-form-item__content {
+.form-card .gu-form-item__content {
+  flex-direction: row;
   flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-2);
+  line-height: var(--leading-normal);
 }
-.form-card .el-form-item__content > .el-input {
+.form-card .gu-form-item__content > .gu-input {
   flex: 1 1 auto;
   width: auto;
   min-width: 0;
 }
-.form-card .el-form-item__content > .el-button {
+.form-card .gu-form-item__content > .gu-button {
   flex-shrink: 0;
 }
-.el-form + .el-form {
+.gu-form + .gu-form {
   margin-top: 8px;
 }
-.el-form--inline .el-form-item {
-  margin-right: 12px;
-  margin-bottom: 0;
+.form-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.form-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.form-label {
+  font-size: var(--font-sm);
+  color: var(--muted);
+  white-space: nowrap;
 }
 
 .card-hint {

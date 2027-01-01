@@ -55,7 +55,7 @@ test("图片裁剪：切换形状进入预览 payload", async ({ page }) => {
   await setState(page, { selectFiles: ["/tmp/pic.png"] });
 
   await page.getByRole("button", { name: /添加图片/ }).click();
-  await page.locator(".el-radio-button", { hasText: "圆形" }).click();
+  await page.locator(".gu-segmented__item", { hasText: "圆形" }).click();
   await page.getByRole("button", { name: "预览结果" }).click();
 
   const list = await calls(page);
@@ -98,8 +98,10 @@ test("命令面板：⌘K 打开，搜索并回车跳转，Esc 关闭", async ({
   const palette = page.getByRole("dialog", { name: "命令面板" });
   await expect(palette).toBeVisible();
 
-  await page.locator(".palette-input").fill("合并");
-  await expect(page.locator(".palette-item").first()).toBeVisible();
+  await page.locator(".palette-input input").fill("合并");
+  await expect(
+    page.locator(".palette-menu .gu-menu__link").first(),
+  ).toBeVisible();
 
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#\/pdf\/merge$/);
@@ -111,13 +113,15 @@ test("命令面板：⌘K 打开，搜索并回车跳转，Esc 关闭", async ({
   await expect(palette).toHaveCount(0);
 });
 
-test("侧栏收藏：点星标后写入 localStorage 并在首页显示", async ({ page }) => {
+test("命令面板收藏：点收藏按钮后写入 localStorage 并在首页显示", async ({
+  page,
+}) => {
   await page.goto("/#/pdf/merge");
-  const star = page
-    .locator(".nav-item", { hasText: "PDF 合并" })
-    .locator(".nav-star")
-    .first();
-  await star.click();
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "命令面板" });
+  await expect(palette).toBeVisible();
+  await page.locator(".palette-input input").fill("合并");
+  await palette.locator(".palette-favorite").first().click();
 
   const favs = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("dhlr:favorites") || "[]"),

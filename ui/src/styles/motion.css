@@ -5,32 +5,20 @@
     opacity: 0;
     transform: none;
   }
-  .liquid-preview-enter-active,
-  .liquid-preview-leave-active,
-  .el-dialog.liquid-preview-dialog {
+  :root .gu-dialog,
+  :root .gu-dialog__overlay,
+  :root .gu-dialog-enter-active,
+  :root .gu-dialog-leave-active,
+  :root .gu-dialog-enter-active .gu-dialog,
+  :root .gu-dialog-leave-active .gu-dialog,
+  :root .liquid-preview-host .gu-dialog {
     transition: none;
   }
-  .liquid-preview-enter-from,
-  .liquid-preview-leave-to,
-  .liquid-preview-enter-from .liquid-preview-dialog,
-  .liquid-preview-leave-to .liquid-preview-dialog {
+  :root .gu-dialog-enter-from,
+  :root .gu-dialog-leave-to,
+  :root .gu-dialog-enter-from .gu-dialog,
+  :root .gu-dialog-leave-to .gu-dialog {
     opacity: 1;
-    transform: none;
-  }
-  .preview-zoom-slider::-webkit-slider-thumb {
-    transition: none;
-    transform: none;
-  }
-  .preview-zoom-slider::-moz-range-thumb {
-    transition: none;
-    transform: none;
-  }
-  .preview-zoom-slider:hover::-webkit-slider-thumb,
-  .preview-zoom-slider:active::-webkit-slider-thumb {
-    transform: none;
-  }
-  .preview-zoom-slider:hover::-moz-range-thumb,
-  .preview-zoom-slider:active::-moz-range-thumb {
     transform: none;
   }
 }

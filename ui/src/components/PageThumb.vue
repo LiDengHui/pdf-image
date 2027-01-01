@@ -8,6 +8,7 @@ const props = defineProps<{
   src: string;
   loading: boolean;
   showLabel?: boolean;
+  badge?: string;
 }>();
 
 const emit = defineEmits<{
@@ -46,6 +47,7 @@ function onDblClick() {
       <div v-else class="thumb-placeholder" :class="{ skeleton: loading }">
         <span v-if="!loading">{{ page }}</span>
       </div>
+      <span v-if="badge" class="thumb-badge">{{ badge }}</span>
       <div v-if="hovered && src" class="thumb-hint">双击查看大图</div>
     </div>
     <div v-if="showLabel !== false" class="thumb-label">{{ page }}</div>
@@ -114,6 +116,17 @@ function onDblClick() {
   .thumb-placeholder.skeleton {
     animation: none;
   }
+}
+.thumb-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 0 5px;
+  border-radius: var(--radius-sm, 4px);
+  background: var(--accent, #2563eb);
+  color: #fff;
+  font-size: var(--font-xs);
+  line-height: 1.5;
 }
 .thumb-hint {
   position: absolute;

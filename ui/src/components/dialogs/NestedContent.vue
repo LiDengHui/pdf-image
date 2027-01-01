@@ -39,7 +39,7 @@ async function openSelfInside() {
 </script>
 
 <template>
-  <el-dialog
+  <GlassDialog
     :model-value="isRevealed"
     :title="args[0]?.title ?? '第一层弹框'"
     width="460px"
@@ -47,23 +47,22 @@ async function openSelfInside() {
   >
     <p>{{ args[0]?.content ?? "在这个弹框里可以继续打开别的弹框。" }}</p>
     <div class="nested-actions">
-      <el-button size="small" @click="openConfirmInside"
-        >打开二级确认框</el-button
+      <GlassButton size="small" @click="openConfirmInside"
+        >打开二级确认框</GlassButton
       >
-      <el-button size="small" @click="openFormInside">打开二级输入框</el-button>
-      <el-button size="small" @click="openSelfInside">再开一层同类型</el-button>
+      <GlassButton size="small" @click="openFormInside"
+        >打开二级输入框</GlassButton
+      >
+      <GlassButton size="small" @click="openSelfInside"
+        >再开一层同类型</GlassButton
+      >
     </div>
-    <el-alert
-      class="nested-log"
-      type="info"
-      :closable="false"
-      :title="innerLog"
-    />
+    <GlassAlert class="nested-log" type="info" :title="innerLog" />
     <template #footer>
-      <el-button @click="cancel">取消</el-button>
-      <el-button type="primary" @click="confirm(innerLog)">确认</el-button>
+      <GlassButton @click="cancel">取消</GlassButton>
+      <GlassButton type="primary" @click="confirm(innerLog)">确认</GlassButton>
     </template>
-  </el-dialog>
+  </GlassDialog>
 </template>
 
 <style scoped>

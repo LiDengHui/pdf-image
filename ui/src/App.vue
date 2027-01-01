@@ -3,8 +3,6 @@ import { computed, provide, watch } from "vue";
 import { useRoute } from "vue-router";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import zhCn from "element-plus/es/locale/lang/zh-cn";
-import { ElNotification } from "element-plus";
 import AppSidebar from "./components/AppSidebar.vue";
 import ActivityBar from "./components/ActivityBar.vue";
 import CommandPalette from "./components/CommandPalette.vue";
@@ -22,7 +20,9 @@ import {
   APPEARANCE_LABELS,
   appearance,
   cycleAppearance,
+  isThemeDark,
 } from "./utils/appearance";
+import { notify } from "./utils/feedback";
 import { chrome, isMac } from "./utils/platform";
 import { setActiveFileDrop } from "./utils/fileDrop";
 import { describeCommand } from "./utils/describe";
@@ -99,13 +99,7 @@ function setStatus(
   title: string,
   detail: string,
 ) {
-  ElNotification({
-    title,
-    message: detail,
-    type: tone,
-    duration: 5000,
-    position: "bottom-right",
-  });
+  notify({ title, message: detail, type: tone, duration: 5000 });
 }
 
 // 仅在 Tauri 桌面环境中监听事件；浏览器预览时跳过，避免控制台报错
@@ -114,12 +108,11 @@ if ("__TAURI_INTERNALS__" in window) {
 
   listen<{ time: string; label: string }>("schedule-reminder", (event) => {
     const { time, label } = event.payload;
-    ElNotification({
+    notify({
       title: `作息提醒 · ${time}`,
       message: label,
       type: "warning",
       duration: 8000,
-      position: "bottom-right",
     });
   });
 }
@@ -132,7 +125,7 @@ provide("setStatus", setStatus);
 </script>
 
 <template>
-  <el-config-provider :locale="zhCn" size="small" :z-index="3000">
+  <GlassConfigProvider :theme="isThemeDark ? 'dark' : 'light'" locale="zh-CN">
     <div class="app app-shell">
       <div class="app-boot-light" aria-hidden="true"></div>
       <img
@@ -158,9 +151,14 @@ provide("setStatus", setStatus);
         <span v-else-if="runningCount > 0" class="app-queue running"
           >执行中</span
         >
-        <button class="app-theme" type="button" @click="cycleAppearance">
+        <GlassButton
+          type="info"
+          size="small"
+          class="app-theme"
+          @click="cycleAppearance"
+        >
           {{ APPEARANCE_LABELS[appearance] }}
-        </button>
+        </GlassButton>
       </header>
       <div class="app-body">
         <nav class="app-nav">
@@ -179,5 +177,5 @@ provide("setStatus", setStatus);
       <ActivityBar />
       <CommandPalette />
     </div>
-  </el-config-provider>
+  </GlassConfigProvider>
 </template>

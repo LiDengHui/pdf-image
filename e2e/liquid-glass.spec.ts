@@ -54,7 +54,7 @@ async function openFirstPagePreview(page: import("@playwright/test").Page) {
 
 test("详情以 200ms 原位缩放进入并提供键盘缩放滑块", async ({ page }) => {
   await openFirstPagePreview(page);
-  const dialog = page.locator(".liquid-preview-dialog");
+  const dialog = page.locator(".liquid-preview-host .gu-dialog");
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveCSS("transition-duration", "0.2s, 0.2s");
 
@@ -69,7 +69,7 @@ test("详情以 200ms 原位缩放进入并提供键盘缩放滑块", async ({ p
 test("减少动态效果时详情没有空间动画且保持可见", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openFirstPagePreview(page);
-  const dialog = page.locator(".liquid-preview-dialog");
+  const dialog = page.locator(".liquid-preview-host .gu-dialog");
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveCSS("transition-duration", "0s");
   await expect(dialog).toHaveCSS("transform", "none");
@@ -197,7 +197,7 @@ test("核心面板使用局部背光、隔离折射和渐变棱线", async ({ pa
   });
 
   await openFirstPagePreview(page);
-  const dialog = page.locator(".liquid-preview-dialog");
+  const dialog = page.locator(".liquid-preview-host .gu-dialog");
   await expect(dialog).toBeVisible();
   const dialogStyle = await dialog.evaluate((element) => {
     const style = getComputedStyle(element);
@@ -299,7 +299,7 @@ test("首页、命令面板和任务条共享玻璃材质", async ({ page }) => 
   expect(heroStyle.filter).toContain("blur");
 
   await page.keyboard.press("Control+k");
-  const palette = page.locator(".palette");
+  const palette = page.locator(".gu-dialog");
   await expect(palette).toBeVisible();
   const paletteStyle = await palette.evaluate((element) => {
     const style = getComputedStyle(element);
@@ -340,7 +340,7 @@ test("图片内容保持白底且降低透明度时全局材质回退", async ({
   });
   expect(cardStyle).toEqual({ image: "none", filter: "none" });
   await page.keyboard.press("Control+k");
-  const palette = page.locator(".palette");
+  const palette = page.locator(".gu-dialog");
   await expect(palette).toBeVisible();
   await expect(palette).toHaveCSS("backdrop-filter", "none");
 });

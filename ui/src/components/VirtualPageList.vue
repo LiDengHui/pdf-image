@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { ElMessage } from "element-plus";
+import { toast } from "../utils/feedback";
 import PageThumb from "./PageThumb.vue";
 import type {
   DropMode,
@@ -157,18 +157,23 @@ function isSelected(index: number) {
   return props.selected?.includes(index) ?? false;
 }
 
-const jumpPage = ref("");
+const jumpPage = ref<number | null>(null);
 
 function scrollToPage() {
-  const page = Number(jumpPage.value);
-  if (!Number.isFinite(page) || page < 1 || page > props.pages.length) {
-    ElMessage.warning(`页码需在 1–${props.pages.length} 之间`);
+  const page = jumpPage.value;
+  if (
+    page === null ||
+    !Number.isFinite(page) ||
+    page < 1 ||
+    page > props.pages.length
+  ) {
+    toast.warning(`页码需在 1–${props.pages.length} 之间`);
     return;
   }
   const target = offsets.value[page - 1] ?? 0;
   if (viewport.value) viewport.value.scrollTop = target;
   scrollTop.value = target;
-  jumpPage.value = "";
+  jumpPage.value = null;
 }
 
 function measureViewport() {
@@ -215,15 +220,24 @@ onBeforeUnmount(() => {
   <div class="virtual-root" :class="{ dense }">
     <div v-if="pages.length > 20" class="jump-bar">
       <span class="muted-text">跳至</span>
-      <input
+      <GlassInputNumber
         v-model="jumpPage"
-        type="number"
-        min="1"
+        class="jump-page"
+        size="small"
+        :min="1"
         :max="pages.length"
+        :controls="false"
+        clearable
         :placeholder="`1–${pages.length}`"
         @keydown.enter.prevent="scrollToPage"
       />
-      <el-button text size="small" @click="scrollToPage">前往</el-button>
+      <GlassButton
+        type="info"
+        class="btn-text"
+        size="small"
+        @click="scrollToPage"
+        >前往</GlassButton
+      >
     </div>
     <div
       ref="viewport"
@@ -299,14 +313,20 @@ onBeforeUnmount(() => {
   padding: 4px 8px 0;
   font-size: var(--font-xs);
 }
-.jump-bar input {
+.virtual-root .jump-bar .gu-input-number {
   width: 72px;
-  padding: 4px 8px;
-  font-size: var(--font-xs);
-  border: 1px solid var(--border);
+  height: 26px;
+  padding: 0 8px;
   border-radius: var(--radius-sm);
   background: var(--canvas);
-  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border);
+  font-size: var(--font-xs);
+}
+.virtual-root .jump-bar .gu-input-number :deep(.gu-input-number__input) {
+  width: 100%;
+  padding: 0;
+  font-size: var(--font-xs);
+  text-align: left;
 }
 .virtual-viewport {
   position: relative;

@@ -30,6 +30,12 @@ const {
   onDropFiles,
   runCrop,
 } = useImageCrop2();
+
+const cropTypeOptions = [
+  { label: "矩形", value: "rect" },
+  { label: "正方形", value: "square" },
+  { label: "圆形", value: "circle" },
+];
 </script>
 <template>
   <div>
@@ -40,26 +46,27 @@ const {
       @drop="onDropFiles"
     />
 
-    <el-card shadow="never" class="form-card">
-      <el-form label-width="80px">
-        <el-form-item label="输入图片">
-          <el-input
+    <GlassCard shadow="never" class="form-card">
+      <GlassForm label-width="80px">
+        <GlassFormItem label="输入图片">
+          <GlassInput
             v-model="input"
             placeholder="粘贴或选择一个图片文件"
             clearable
           />
-          <el-button
+          <GlassButton
+            type="info"
             :disabled="running"
             style="margin-left: var(--space-2)"
             @click="onPickFile"
           >
             选择文件
-          </el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+          </GlassButton>
+        </GlassFormItem>
+      </GlassForm>
+    </GlassCard>
 
-    <el-card v-if="imgSrc" shadow="never" class="form-card">
+    <GlassCard v-if="imgSrc" shadow="never" class="form-card">
       <template #header>
         裁剪区域（空白处拖拽框选，区域内拖动移动，拖动手柄或滚轮缩放；正方形/圆形自动锁定
         1:1）
@@ -77,62 +84,59 @@ const {
           />
         </div>
       </div>
-    </el-card>
+    </GlassCard>
 
-    <el-card v-else-if="input && !isTauri" shadow="never" class="form-card">
+    <GlassCard v-else-if="input && !isTauri" shadow="never" class="form-card">
       <div class="muted-text">
         浏览器预览环境无法加载本地图片，请在桌面应用中使用交互式裁剪。
       </div>
-    </el-card>
+    </GlassCard>
 
-    <el-card shadow="never" class="form-card">
+    <GlassCard shadow="never" class="form-card">
       <template #header>参数设置</template>
-      <el-form label-width="80px">
-        <el-form-item label="裁剪形状">
-          <el-radio-group v-model="cropType">
-            <el-radio-button value="rect">矩形</el-radio-button>
-            <el-radio-button value="square">正方形</el-radio-button>
-            <el-radio-button value="circle">圆形</el-radio-button>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item label="区域(像素)">
+      <GlassForm label-width="80px">
+        <GlassFormItem label="裁剪形状">
+          <GlassSegmented v-model="cropType" :options="cropTypeOptions" />
+        </GlassFormItem>
+        <GlassFormItem label="区域(像素)">
           <span class="muted-text">{{ naturalRectText }}</span>
-        </el-form-item>
-      </el-form>
-    </el-card>
+        </GlassFormItem>
+      </GlassForm>
+    </GlassCard>
 
-    <el-card shadow="never" class="form-card">
+    <GlassCard shadow="never" class="form-card">
       <template #header>输出位置</template>
-      <el-form label-width="80px">
-        <el-form-item label="输出图片">
-          <el-input
+      <GlassForm label-width="80px">
+        <GlassFormItem label="输出图片">
+          <GlassInput
             v-model="output"
             placeholder="默认生成 <原名>_cropped.png，可修改保存位置"
             clearable
           />
-          <el-button
+          <GlassButton
+            type="info"
             :disabled="running"
             style="margin-left: var(--space-2)"
             @click="onPickSave"
           >
             保存为
-          </el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+          </GlassButton>
+        </GlassFormItem>
+      </GlassForm>
+    </GlassCard>
 
     <div class="action-bar">
       <div class="muted-text">
         粘贴或选择图片后框选区域即可裁剪，默认输出到图片同目录。
       </div>
-      <el-button
+      <GlassButton
         type="primary"
         :loading="running"
         :disabled="!naturalRect || !input"
         @click="runCrop"
       >
         {{ running ? "执行中..." : "开始执行" }}
-      </el-button>
+      </GlassButton>
     </div>
   </div>
 </template>

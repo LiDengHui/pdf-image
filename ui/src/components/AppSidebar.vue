@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { Search, Star, StarFilled } from "@element-plus/icons-vue";
-import { ElMessage } from "element-plus";
+import type { GlassMenuItem, GlassMenuKey } from "@dhlx/glass-ui";
+import AppIcon from "./AppIcon.vue";
+import { emit } from "../utils/bus";
+import { favorites } from "../utils/favorites";
+import { menuIcon } from "../utils/icons";
 import { navSections, findNavItem } from "../utils/nav";
 import type { NavItem } from "../utils/nav";
-import { favorites, isFavorite, toggleFavorite } from "../utils/favorites";
-import { emit } from "../utils/bus";
 
 const route = useRoute();
 const router = useRouter();
@@ -19,29 +20,62 @@ const favoriteItems = computed(() =>
     .filter((item): item is NavItem => !!item),
 );
 
-const homeItem: NavItem = {
-  path: "/",
-  label: "开始",
-  icon: Search,
-  keywords: ["首页", "开始", "home"],
-};
+const menuItems = computed<GlassMenuItem[]>(() => {
+  const items: GlassMenuItem[] = [
+    { key: "/", label: "开始", icon: menuIcon("Search") },
+  ];
+  if (favoriteItems.value.length) {
+    items.push({
+      key: "group:favorites",
+      label: "收藏",
+      icon: "ep:star-filled",
+      children: favoriteItems.value.map((item) => ({
+        key: item.path,
+        label: item.label,
+        icon: menuIcon(item.icon),
+      })),
+    });
+  }
+  for (const section of navSections) {
+    items.push({
+      key: `group:${section.key}`,
+      label: section.label,
+      children: section.items.map((item) => ({
+        key: item.path,
+        label: item.label,
+        icon: menuIcon(item.icon),
+      })),
+    });
+  }
+  return items;
+});
 
-const sectionLabel = (item: NavItem) =>
-  navSections.find((section) =>
-    section.items.some((entry) => entry.path === item.path),
-  )?.label ?? "";
+const groupKeys = computed(() =>
+  menuItems.value
+    .filter((item) => item.children?.length)
+    .map((item) => String(item.key)),
+);
 
-function go(item: NavItem) {
-  void router.push(item.path);
-}
+const openKeys = ref<GlassMenuKey[]>([...groupKeys.value]);
 
-function star(item: NavItem, event: MouseEvent) {
-  event.preventDefault();
-  event.stopPropagation();
-  const added = toggleFavorite(item.path);
-  ElMessage.success(
-    added ? `已收藏「${item.label}」` : `已取消收藏「${item.label}」`,
-  );
+watch(groupKeys, (keys) => {
+  const known = new Set(keys);
+  const next = openKeys.value.filter((key) => known.has(String(key)));
+  for (const key of keys) {
+    if (!next.some((item) => String(item) === key)) next.push(key);
+  }
+  if (
+    next.length !== openKeys.value.length ||
+    next.some((key, index) => key !== openKeys.value[index])
+  ) {
+    openKeys.value = next;
+  }
+});
+
+function onSelect(key: GlassMenuKey) {
+  const path = String(key);
+  if (!path.startsWith("/")) return;
+  void router.push(path);
 }
 
 function openPalette() {
@@ -53,114 +87,68 @@ const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 <template>
   <div class="sidebar-body">
-    <button
-      type="button"
-      class="nav-item home-item"
-      :class="{ active: activePath === '/' }"
-      @click="go(homeItem)"
-    >
-      <el-icon class="nav-icon"><component :is="homeItem.icon" /></el-icon>
-      <span class="nav-text">开始</span>
-    </button>
-
-    <button class="sidebar-search" type="button" @click="openPalette">
-      <el-icon><Search /></el-icon>
-      <span>搜索功能</span>
+    <GlassButton type="info" class="sidebar-search" @click="openPalette">
+      <AppIcon name="Search" />
+      <span class="sidebar-search-label">搜索功能</span>
       <kbd>{{ isMac ? "⌘K" : "Ctrl K" }}</kbd>
-    </button>
-
-    <div v-if="favoriteItems.length" class="nav-section">
-      <div class="nav-section-label">
-        <el-icon class="star-mark"><StarFilled /></el-icon>
-        收藏
-      </div>
-      <button
-        v-for="item in favoriteItems"
-        :key="item.path"
-        type="button"
-        class="nav-item"
-        :class="{ active: activePath === item.path }"
-        @click="go(item)"
-      >
-        <el-icon class="nav-icon"><component :is="item.icon" /></el-icon>
-        <span class="nav-text">{{ item.label }}</span>
-        <span
-          class="nav-star on"
-          role="button"
-          tabindex="0"
-          title="取消收藏"
-          @click="star(item, $event)"
-          @keydown.enter.prevent="star(item, $event as any)"
-        >
-          <el-icon><StarFilled /></el-icon>
-        </span>
-      </button>
-    </div>
-
-    <div v-for="section in navSections" :key="section.key" class="nav-section">
-      <div class="nav-section-label">{{ section.label }}</div>
-      <button
-        v-for="item in section.items"
-        :key="item.path"
-        type="button"
-        class="nav-item"
-        :class="{ active: activePath === item.path }"
-        @click="go(item)"
-      >
-        <el-icon class="nav-icon"><component :is="item.icon" /></el-icon>
-        <span class="nav-text">{{ item.label }}</span>
-        <span
-          class="nav-star"
-          :class="{ on: isFavorite(item.path) }"
-          role="button"
-          tabindex="0"
-          :title="isFavorite(item.path) ? '取消收藏' : '收藏到侧栏顶部'"
-          @click="star(item, $event)"
-          @keydown.enter.prevent="star(item, $event as any)"
-        >
-          <el-icon>
-            <StarFilled v-if="isFavorite(item.path)" />
-            <Star v-else />
-          </el-icon>
-        </span>
-      </button>
-    </div>
+    </GlassButton>
+    <GlassMenu
+      :items="menuItems"
+      :model-value="activePath"
+      v-model:open-keys="openKeys"
+      @select="onSelect"
+    />
   </div>
 </template>
 
 <style scoped>
 .sidebar-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   padding: 8px 12px 16px;
   overflow-y: auto;
 }
-.home-item {
-  margin-bottom: 8px;
-}
-.sidebar-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.sidebar-body .gu-button.sidebar-search {
+  justify-content: flex-start;
   width: 100%;
+  height: auto;
+  min-height: 0;
   padding: 8px 12px;
-  margin-bottom: 12px;
   border: 1px solid var(--glass-edge);
   border-radius: var(--radius-sm);
   background: var(--form-fill);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  box-shadow: none;
   color: var(--muted);
   font-size: 12.5px;
-  cursor: pointer;
+  font-weight: 400;
+  transform: none;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   transition:
     border-color 0.12s ease,
     color 0.12s ease;
 }
-.sidebar-search:hover {
+.sidebar-body .gu-button.sidebar-search:hover:not(.is-disabled),
+.sidebar-body .gu-button.sidebar-search:active:not(.is-disabled) {
   border-color: var(--border-strong);
+  background: var(--form-fill);
   color: var(--text);
+  transform: none;
 }
-.sidebar-search span {
+.sidebar-body .gu-button.sidebar-search::before,
+.sidebar-body .gu-button.sidebar-search::after {
+  display: none;
+}
+.sidebar-body .gu-button.sidebar-search :deep(.gu-button__content) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.sidebar-search-label {
   flex: 1;
+  min-width: 0;
   text-align: left;
 }
 .sidebar-search kbd {
@@ -171,86 +159,23 @@ const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   background: var(--surface-subtle);
   border: 1px solid var(--border);
 }
-.nav-section + .nav-section {
-  margin-top: 12px;
-}
-.nav-section-label {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 8px 12px 4px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.star-mark {
-  font-size: 10px;
-  color: #e8a33d;
-}
-.nav-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.sidebar-body :deep(.gu-menu) {
+  display: block;
   width: 100%;
-  height: 28px;
-  padding: 0 12px;
+  padding: 0;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: 0;
   background: transparent;
-  color: var(--text);
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
-.nav-item:hover {
-  background: var(--nav-hover);
-}
-.nav-item.active {
-  background: var(--nav-active);
-  box-shadow: inset 0 1px 0 var(--glass-highlight);
-  color: var(--accent);
-  font-weight: 600;
-}
-.nav-icon {
-  font-size: 15px;
-  color: var(--muted);
-  flex-shrink: 0;
-}
-.nav-item.active .nav-icon {
-  color: var(--accent);
-}
-.nav-text {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.nav-star {
-  display: inline-flex;
-  padding: 4px;
-  border-radius: var(--radius-xs);
-  color: var(--faint);
-  opacity: 0;
-  transition:
-    opacity 0.12s ease,
-    color 0.12s ease;
-}
-.nav-item:hover .nav-star,
-.nav-item:focus-within .nav-star,
-.nav-star.on {
-  opacity: 1;
-}
-.nav-star.on {
-  color: #e8a33d;
+.sidebar-body :deep(.gu-menu::before),
+.sidebar-body :deep(.gu-menu::after) {
+  display: none;
 }
 @media (prefers-reduced-transparency: reduce) {
-  .sidebar-search {
+  .sidebar-body .gu-button.sidebar-search {
     background: var(--gray-50);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;

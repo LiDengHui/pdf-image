@@ -4,6 +4,7 @@ export interface ConfirmOptions {
   width?: string;
   confirmText?: string;
   cancelText?: string;
+  type?: "info" | "warning" | "error";
 }
 
 export interface FormOptions {

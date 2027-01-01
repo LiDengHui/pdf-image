@@ -2,8 +2,8 @@
 import { computed, inject, ref } from "vue";
 import type { Ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
-import { ElMessage } from "element-plus";
-import { Document, FolderOpened } from "@element-plus/icons-vue";
+import AppIcon from "../components/AppIcon.vue";
+import { toast } from "../utils/feedback";
 import FileDropZone from "../components/FileDropZone.vue";
 import { useSessionState } from "../utils/sessionState";
 import { useHandoffNotice } from "../utils/useHandoffNotice";
@@ -58,7 +58,7 @@ function onDrop(files: string[]) {
 
 async function convert() {
   if (inputs.value.length === 0) {
-    ElMessage.warning("请先选择 Word 文件或目录");
+    toast.warning("请先选择 Word 文件或目录");
     return;
   }
   busy.value = true;
@@ -74,13 +74,13 @@ async function convert() {
     });
     result.value = output;
     pushLog?.(`转换完成：${output.converted.length} 个`);
-    ElMessage.success(
+    toast.success(
       output.converted.length > 0
         ? `已生成 ${output.converted.length} 个 PDF`
         : "没有需要转换的文件",
     );
   } catch (error) {
-    ElMessage.error(String(error));
+    toast.error(String(error));
   } finally {
     busy.value = false;
   }
@@ -97,18 +97,18 @@ async function convert() {
       @drop="onDrop"
     />
 
-    <el-card shadow="never" class="form-card">
+    <GlassCard shadow="never" class="form-card">
       <template #header>输入</template>
       <div class="form-row-btns">
-        <el-button @click="pickFiles">
-          <el-icon><Document /></el-icon>
+        <GlassButton type="info" @click="pickFiles">
+          <AppIcon name="Document" />
           选择 Word 文件
-        </el-button>
-        <el-button @click="pickFolder">
-          <el-icon><FolderOpened /></el-icon>
+        </GlassButton>
+        <GlassButton type="info" @click="pickFolder">
+          <AppIcon name="FolderOpened" />
           选择目录
-        </el-button>
-        <el-button @click="inputs = []">清空</el-button>
+        </GlassButton>
+        <GlassButton type="info" @click="inputs = []">清空</GlassButton>
       </div>
 
       <div v-if="inputs.length === 0" class="empty muted-text">
@@ -121,22 +121,27 @@ async function convert() {
       <div class="summary muted-text">
         当前：{{ targetCount }}；输出与源文件同名、同目录（扩展名改为 .pdf）。
       </div>
-    </el-card>
+    </GlassCard>
 
-    <el-card shadow="never" class="form-card">
+    <GlassCard shadow="never" class="form-card">
       <template #header>参数</template>
-      <el-form inline label-width="auto">
-        <el-form-item label="纸张">
-          <el-radio-group v-model="pageSize">
-            <el-radio-button value="a4">A4</el-radio-button>
-            <el-radio-button value="letter">Letter</el-radio-button>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item label="已存在 PDF">
-          <el-checkbox v-model="skipExisting" label="跳过不覆盖" />
-        </el-form-item>
-      </el-form>
-    </el-card>
+      <div class="form-inline">
+        <div class="form-item">
+          <span class="form-label">纸张</span>
+          <GlassSegmented
+            v-model="pageSize"
+            :options="[
+              { label: 'A4', value: 'a4' },
+              { label: 'Letter', value: 'letter' },
+            ]"
+          />
+        </div>
+        <div class="form-item">
+          <span class="form-label">已存在 PDF</span>
+          <GlassCheckbox v-model="skipExisting" label="跳过不覆盖" />
+        </div>
+      </div>
+    </GlassCard>
 
     <div class="action-bar">
       <div>
@@ -145,17 +150,17 @@ async function convert() {
           每个 Word 各自生成一个 PDF，不合并；目录输入会转换其中全部 .docx。
         </div>
       </div>
-      <el-button
+      <GlassButton
         type="primary"
         :loading="busy || running"
         :disabled="inputs.length === 0"
         @click="convert"
       >
         {{ busy ? "转换中..." : "开始转换" }}
-      </el-button>
+      </GlassButton>
     </div>
 
-    <el-card v-if="result" shadow="never" class="form-card">
+    <GlassCard v-if="result" shadow="never" class="form-card">
       <template #header>结果</template>
       <div class="summary muted-text">
         生成 {{ result.converted.length }} 个，跳过
@@ -164,7 +169,7 @@ async function convert() {
       <ul class="input-list">
         <li v-for="path in result.converted" :key="path">{{ path }}</li>
       </ul>
-    </el-card>
+    </GlassCard>
   </div>
 </template>
 

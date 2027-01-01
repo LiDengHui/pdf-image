@@ -2,16 +2,8 @@
 import { computed, onBeforeUnmount, ref } from "vue";
 import { useRouter } from "vue-router";
 import { invoke } from "@tauri-apps/api/core";
-import { ElMessage } from "element-plus";
-import {
-  Document,
-  DocumentCopy,
-  Files,
-  Printer,
-  UploadFilled,
-  EditPen,
-  Picture,
-} from "@element-plus/icons-vue";
+import AppIcon from "../components/AppIcon.vue";
+import { toast } from "../utils/feedback";
 import { favorites, recentPages } from "../utils/favorites";
 import { handoff, kindOf } from "../utils/handoff";
 import { findNavItem } from "../utils/nav";
@@ -47,29 +39,29 @@ const fileKinds = computed(() => {
 
 const suggestions = computed(() => {
   const kinds = fileKinds.value;
-  const out: { icon: unknown; label: string; desc: string; to: string }[] = [];
+  const out: { icon: string; label: string; desc: string; to: string }[] = [];
   if (kinds.has("pdf")) {
     out.push(
       {
-        icon: Document,
+        icon: "Document",
         label: "PDF 转图片",
         desc: "导出成网格长图或逐页 PNG",
         to: "/pdf/to-image",
       },
       {
-        icon: Files,
+        icon: "Files",
         label: "PDF 拆分",
         desc: "按页码把文档拆成多份",
         to: "/pdf/split",
       },
       {
-        icon: DocumentCopy,
+        icon: "DocumentCopy",
         label: "PDF 合并",
         desc: "与其他 PDF 合并成一个文件",
         to: "/pdf/merge",
       },
       {
-        icon: Printer,
+        icon: "Printer",
         label: "PDF 打印",
         desc: "勾选页面后打印选中页",
         to: "/pdf/print",
@@ -78,7 +70,7 @@ const suggestions = computed(() => {
   }
   if (kinds.has("word")) {
     out.push({
-      icon: Document,
+      icon: "Document",
       label: "Word 转 PDF",
       desc: "同名同目录输出 PDF",
       to: "/word/to-pdf",
@@ -87,13 +79,13 @@ const suggestions = computed(() => {
   if (kinds.has("markdown")) {
     out.push(
       {
-        icon: EditPen,
+        icon: "EditPen",
         label: "MD 转 PDF",
         desc: "排版后输出 PDF",
         to: "/md/to-pdf",
       },
       {
-        icon: EditPen,
+        icon: "EditPen",
         label: "MD 转 Word",
         desc: "转成 docx 保留公式与图",
         to: "/md/to-docx",
@@ -103,13 +95,13 @@ const suggestions = computed(() => {
   if (kinds.has("image")) {
     out.push(
       {
-        icon: Picture,
+        icon: "Picture",
         label: "图片转 PDF",
         desc: "合成一个 PDF",
         to: "/image/to-pdf",
       },
       {
-        icon: Picture,
+        icon: "Picture",
         label: "图片合并",
         desc: "纵向拼成一张长图",
         to: "/image/merge",
@@ -125,7 +117,7 @@ async function pickFiles() {
   detectPaths.value = paths;
   const first = suggestions.value[0];
   if (first) {
-    ElMessage.success(`检测到 ${paths.length} 个文件，推荐：${first.label}`);
+    toast.success(`检测到 ${paths.length} 个文件，推荐：${first.label}`);
   }
 }
 
@@ -134,7 +126,7 @@ async function pickFolder() {
   if (!path) return;
   detectPaths.value = [path];
   const first = suggestions.value[0];
-  if (first) ElMessage.success(`已选择目录，推荐：${first.label}`);
+  if (first) toast.success(`已选择目录，推荐：${first.label}`);
 }
 
 function onDragOver(event: DragEvent) {
@@ -151,7 +143,7 @@ function acceptFiles(files: string[]) {
   detectPaths.value = files;
   const first = suggestions.value[0];
   if (first)
-    ElMessage.success(`检测到 ${files.length} 个文件，推荐：${first.label}`);
+    toast.success(`检测到 ${files.length} 个文件，推荐：${first.label}`);
 }
 
 function onDrop(event: DragEvent) {
@@ -189,79 +181,75 @@ function go(path: string) {
       @dragleave="onDragLeave"
       @drop="onDrop"
     >
-      <el-icon class="home-hero-icon"><UploadFilled /></el-icon>
+      <AppIcon name="UploadFilled" class="home-hero-icon" />
       <h1 class="home-hero-title">拖入文件开始</h1>
       <p class="home-hero-hint">
         PDF、Word、图片都可以；也可以直接选择文件或目录，我们会推荐合适的处理方式。
       </p>
       <div class="home-hero-actions">
-        <el-button @click="pickFiles">选择文件</el-button>
-        <el-button @click="pickFolder">选择目录</el-button>
-        <el-button text @click="go('/pdf/to-image')">直接浏览功能</el-button>
+        <GlassButton type="info" @click="pickFiles">选择文件</GlassButton>
+        <GlassButton type="info" @click="pickFolder">选择目录</GlassButton>
+        <GlassButton type="info" class="btn-text" @click="go('/pdf/to-image')"
+          >直接浏览功能</GlassButton
+        >
       </div>
     </section>
 
     <section v-if="suggestions.length" class="home-block">
       <div class="home-block-title">根据你的文件</div>
       <div class="home-cards">
-        <button
+        <GlassButton
           v-for="item in suggestions"
           :key="item.to + item.label"
-          type="button"
+          type="info"
           class="home-card"
           @click="go(item.to)"
         >
-          <el-icon class="home-card-icon"
-            ><component :is="item.icon"
-          /></el-icon>
+          <AppIcon :name="item.icon" class="home-card-icon" />
           <div class="home-card-body">
             <div class="home-card-label">{{ item.label }}</div>
             <div class="home-card-desc">{{ item.desc }}</div>
           </div>
           <span class="home-card-arrow">→</span>
-        </button>
+        </GlassButton>
       </div>
     </section>
 
     <section v-if="recentItems.length" class="home-block">
       <div class="home-block-title">最近使用</div>
       <div class="home-cards">
-        <button
+        <GlassButton
           v-for="item in recentItems"
           :key="item.path"
-          type="button"
+          type="info"
           class="home-card"
           @click="go(item.path)"
         >
-          <el-icon class="home-card-icon"
-            ><component :is="item.icon"
-          /></el-icon>
+          <AppIcon :name="item.icon" class="home-card-icon" />
           <div class="home-card-body">
             <div class="home-card-label">{{ item.label }}</div>
           </div>
           <span class="home-card-arrow">→</span>
-        </button>
+        </GlassButton>
       </div>
     </section>
 
     <section v-if="favoriteItems.length" class="home-block">
       <div class="home-block-title">收藏</div>
       <div class="home-cards">
-        <button
+        <GlassButton
           v-for="item in favoriteItems"
           :key="item.path"
-          type="button"
+          type="info"
           class="home-card"
           @click="go(item.path)"
         >
-          <el-icon class="home-card-icon"
-            ><component :is="item.icon"
-          /></el-icon>
+          <AppIcon :name="item.icon" class="home-card-icon" />
           <div class="home-card-body">
             <div class="home-card-label">{{ item.label }}</div>
           </div>
           <span class="home-card-arrow">→</span>
-        </button>
+        </GlassButton>
       </div>
     </section>
   </div>
@@ -333,11 +321,15 @@ function go(path: string) {
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 8px;
 }
-.home-card {
+.home-cards .gu-button.home-card {
   display: flex;
   align-items: center;
   gap: 12px;
+  width: 100%;
+  height: auto;
+  min-height: 0;
   padding: 16px;
+  cursor: pointer;
   border: 1px solid transparent;
   border-radius: var(--radius-lg);
   background:
@@ -345,32 +337,52 @@ function go(path: string) {
     var(--core-edge) border-box;
   color: var(--text);
   text-align: left;
-  cursor: pointer;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transform: none;
   transition:
     border-color 0.12s ease,
     box-shadow 0.12s ease,
     transform 0.12s ease;
 }
-.home-card:hover {
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-sm);
+.home-cards .gu-button.home-card::before,
+.home-cards .gu-button.home-card::after {
+  display: none;
 }
-.home-card:active {
+.home-cards .gu-button.home-card :deep(.gu-button__content) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+.home-cards .gu-button.home-card:hover:not(.is-disabled),
+.home-cards .gu-button.home-card:active:not(.is-disabled) {
+  border-color: var(--border-strong);
+  background:
+    var(--form-fill) padding-box,
+    var(--core-edge) border-box;
+  box-shadow: var(--shadow-sm);
+  transform: none;
+}
+.home-cards .gu-button.home-card:active:not(.is-disabled) {
   transform: scale(0.995);
 }
 @media (prefers-reduced-motion: reduce) {
-  .home-card {
+  .home-cards .gu-button.home-card {
     transition:
       border-color 0.12s ease,
       box-shadow 0.12s ease;
   }
-  .home-card:active {
+  .home-cards .gu-button.home-card:active:not(.is-disabled) {
     transform: none;
   }
 }
 @media (prefers-reduced-transparency: reduce) {
   .home-hero,
-  .home-card {
+  .home-cards .gu-button.home-card {
     background: var(--gray-50);
     border-color: var(--border);
     backdrop-filter: none;

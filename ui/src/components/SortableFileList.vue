@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { Top, Bottom, Delete, Rank } from "@element-plus/icons-vue";
+import AppIcon from "./AppIcon.vue";
 
 const props = defineProps<{
   modelValue: string[];
@@ -56,10 +56,10 @@ function isImage(path: string) {
 
 <template>
   <div class="sortable-file-list">
-    <el-empty
+    <GlassEmpty
       v-if="modelValue.length === 0"
       description="尚未添加文件，拖入文件或使用上方按钮添加"
-      :image-size="72"
+      size="small"
     />
     <template v-else>
       <div class="file-list-hint">
@@ -76,7 +76,7 @@ function isImage(path: string) {
           @dragend="onDragEnd"
           @dragover="onDragOver($event, index)"
         >
-          <el-icon class="file-handle"><Rank /></el-icon>
+          <AppIcon name="Rank" class="file-handle" />
           <div class="file-preview">
             <img
               v-if="isImage(path)"
@@ -92,20 +92,31 @@ function isImage(path: string) {
             <div class="file-path">{{ path }}</div>
           </div>
           <div class="file-actions">
-            <el-button size="small" :icon="Top" circle @click="moveUp(index)" />
-            <el-button
+            <GlassButton
               size="small"
-              :icon="Bottom"
-              circle
+              round
+              aria-label="上移"
+              @click="moveUp(index)"
+            >
+              <AppIcon name="Top" />
+            </GlassButton>
+            <GlassButton
+              size="small"
+              round
+              aria-label="下移"
               @click="moveDown(index)"
-            />
-            <el-button
+            >
+              <AppIcon name="Bottom" />
+            </GlassButton>
+            <GlassButton
               size="small"
               type="danger"
-              :icon="Delete"
-              circle
+              round
+              aria-label="删除"
               @click="remove(index)"
-            />
+            >
+              <AppIcon name="Delete" />
+            </GlassButton>
           </div>
         </div>
       </div>

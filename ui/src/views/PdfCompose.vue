@@ -9,14 +9,7 @@ import type {
   PageSizeInfo,
   PanelPage,
 } from "../components/VirtualPageList.vue";
-import {
-  ArrowDown,
-  ArrowUp,
-  Close,
-  Delete,
-  ZoomIn,
-  ZoomOut,
-} from "@element-plus/icons-vue";
+import AppIcon from "../components/AppIcon.vue";
 import { useComposeDocs } from "../composables/useComposeDocs";
 import { useComposeSave } from "../composables/useComposeSave";
 import { useComposeSelection } from "../composables/useComposeSelection";
@@ -105,22 +98,24 @@ onBeforeUnmount(() => {
         </span>
       </div>
       <div class="toolbar-actions">
-        <el-button
-          text
+        <GlassButton
+          type="info"
+          class="btn-text"
           size="small"
           :title="dense ? '切换到舒适视图' : '切换到紧凑视图'"
           @click="dense = !dense"
         >
           {{ dense ? "舒适" : "紧凑" }}
-        </el-button>
-        <el-button
-          text
+        </GlassButton>
+        <GlassButton
+          type="info"
+          class="btn-text"
           size="small"
           :disabled="!dirtyPanels.length"
           @click="revertChanges"
         >
           撤销全部
-        </el-button>
+        </GlassButton>
       </div>
     </div>
 
@@ -154,7 +149,7 @@ onBeforeUnmount(() => {
             <span v-if="docs[index]" class="muted-text page-count">
               {{ docs[index].pages.length }} 页
             </span>
-            <el-button
+            <GlassButton
               v-if="docs[index]"
               size="small"
               type="primary"
@@ -162,10 +157,15 @@ onBeforeUnmount(() => {
               @click="save(index as 0 | 1)"
             >
               保存
-            </el-button>
-            <el-button text size="small" @click="pickDoc(index as 0 | 1)">
+            </GlassButton>
+            <GlassButton
+              type="info"
+              class="btn-text"
+              size="small"
+              @click="pickDoc(index as 0 | 1)"
+            >
               {{ docs[index] ? "更换" : "选择" }}
-            </el-button>
+            </GlassButton>
           </div>
         </header>
 
@@ -190,47 +190,56 @@ onBeforeUnmount(() => {
 
         <div v-if="selection[index].length" class="float-actions">
           <span class="float-count">{{ selection[index].length }} 页</span>
-          <el-button
-            text
+          <GlassButton
+            type="info"
+            class="btn-text"
             size="small"
-            :icon="ZoomIn"
             title="预览选中页"
             @click="previewSelected(index as 0 | 1)"
-          />
-          <el-button
-            text
+          >
+            <AppIcon name="ZoomIn" />
+          </GlassButton>
+          <GlassButton
+            type="info"
+            class="btn-text"
             size="small"
-            :icon="ArrowUp"
             :disabled="Math.min(...selection[index]) === 0"
             title="上移"
             @click="moveSelected(index as 0 | 1, -1)"
-          />
-          <el-button
-            text
+          >
+            <AppIcon name="ArrowUp" />
+          </GlassButton>
+          <GlassButton
+            type="info"
+            class="btn-text"
             size="small"
-            :icon="ArrowDown"
             :disabled="
               Math.min(...selection[index]) ===
               (docs[index]?.pages.length ?? 0) - 1
             "
             title="下移"
             @click="moveSelected(index as 0 | 1, 1)"
-          />
-          <el-button
-            text
-            size="small"
+          >
+            <AppIcon name="ArrowDown" />
+          </GlassButton>
+          <GlassButton
             type="danger"
-            :icon="Delete"
+            class="btn-text"
+            size="small"
             title="删除选中"
             @click="removeSelected(index as 0 | 1)"
-          />
-          <el-button
-            text
+          >
+            <AppIcon name="Delete" />
+          </GlassButton>
+          <GlassButton
+            type="info"
+            class="btn-text"
             size="small"
-            :icon="Close"
             title="取消选择"
             @click="clearSelection(index)"
-          />
+          >
+            <AppIcon name="Close" />
+          </GlassButton>
         </div>
       </section>
     </div>
@@ -246,78 +255,100 @@ onBeforeUnmount(() => {
 
     <div v-if="undo" class="undo-bar">
       <span>{{ undo.label }}</span>
-      <el-button text size="small" type="primary" @click="applyUndo">
+      <GlassButton
+        type="primary"
+        class="btn-text"
+        size="small"
+        @click="applyUndo"
+      >
         撤销
-      </el-button>
+      </GlassButton>
     </div>
 
-    <el-dialog
+    <GlassDialog
       v-model="saveChoiceVisible"
       width="min(92vw, 440px)"
       title="保存编辑结果"
-      align-center
     >
       <p class="save-choice-desc">
         正在保存「{{ saveTarget === 0 ? "左" : "右" }}」文档，请选择保存方式：
       </p>
       <div class="save-choice-list">
-        <button class="save-choice" @click="confirmSave('overwrite')">
+        <GlassButton
+          type="info"
+          class="save-choice"
+          @click="confirmSave('overwrite')"
+        >
           <span class="choice-title">覆盖原文件</span>
           <span class="choice-desc">替换原 PDF，自动生成带时间戳的备份</span>
-        </button>
-        <button class="save-choice" @click="confirmSave('newcopy')">
+        </GlassButton>
+        <GlassButton
+          type="info"
+          class="save-choice"
+          @click="confirmSave('newcopy')"
+        >
           <span class="choice-title">另存为新文件</span>
           <span class="choice-desc">原文件不变，生成同名后缀 +1 的新 PDF</span>
-        </button>
+        </GlassButton>
       </div>
-      <template #footer>
-        <el-button text @click="saveChoiceVisible = false">取消</el-button>
+      <template #footer="{ close }">
+        <GlassButton type="info" class="btn-text" @click="close"
+          >取消</GlassButton
+        >
       </template>
-    </el-dialog>
+    </GlassDialog>
 
-    <el-dialog
+    <div id="liquid-preview-host" class="liquid-preview-host"></div>
+    <GlassDialog
       v-model="previewVisible"
-      class="liquid-preview-dialog"
-      transition="liquid-preview"
+      teleport-to="#liquid-preview-host"
+      :title="previewLabel"
       width="70%"
-      top="4vh"
     >
-      <template #header>{{ previewLabel }}</template>
       <div class="preview-nav">
-        <el-button
-          text
-          :icon="ZoomOut"
+        <GlassButton
+          type="info"
+          class="btn-text"
           :disabled="previewZoom <= 1"
           @click="zoom(-0.25)"
-        />
-        <input
-          v-model.number="previewZoomPercent"
-          class="preview-zoom-slider"
-          type="range"
-          min="100"
-          max="300"
-          step="25"
-          aria-label="预览缩放比例"
-        />
+        >
+          <AppIcon name="ZoomOut" />
+        </GlassButton>
+        <GlassFormItem label="预览缩放比例" class="preview-zoom-field">
+          <GlassSlider
+            v-model="previewZoomPercent"
+            class="preview-zoom-slider"
+            :min="100"
+            :max="300"
+            :step="25"
+          />
+        </GlassFormItem>
         <span class="muted-text preview-zoom-value"
           >{{ previewZoomPercent }}%</span
         >
-        <el-button
-          text
-          :icon="ZoomIn"
+        <GlassButton
+          type="info"
+          class="btn-text"
           :disabled="previewZoom >= 3"
           @click="zoom(0.25)"
-        />
+        >
+          <AppIcon name="ZoomIn" />
+        </GlassButton>
       </div>
-      <div ref="previewBox" v-loading="previewLoading" class="preview-canvas">
+      <div
+        ref="previewBox"
+        class="preview-canvas"
+        :class="{ 'is-loading': previewLoading }"
+      >
         <img
           v-if="previewSrc"
           :src="previewSrc"
           :style="{ width: `${previewZoom * 100}%` }"
           alt=""
         />
+        <GlassLoading v-if="previewLoading" :loading="true" />
       </div>
-    </el-dialog>
+    </GlassDialog>
   </div>
 </template>
 

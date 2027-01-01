@@ -19,54 +19,90 @@ function runRemovePath() {
 
 <template>
   <div>
-    <el-card shadow="never" class="form-card">
+    <GlassCard shadow="never" class="form-card">
       <template #header>系统维护</template>
+
       <div class="card-hint">
         把 dhlr 命令安装到终端 PATH，或从 PATH 中移除。
       </div>
-      <el-alert
+      <GlassAlert
         type="info"
         :closable="false"
         style="margin-bottom: var(--space-3)"
-      >
-        Windows 会写入当前用户的 PATH 环境变量；macOS 会创建 /usr/local/bin/dhlr
-        链接（需要管理员授权）。安装完成后新开的终端可以直接运行 dhlr。
-      </el-alert>
+        title="Windows 会写入当前用户的 PATH 环境变量；macOS 会创建 /usr/local/bin/dhlr 链接（需要管理员授权）。安装完成后新开的终端可以直接运行 dhlr。"
+      />
       <div class="action-bar">
         <div class="muted-text">适合首次安装后做一次。</div>
-        <el-button type="primary" :loading="running" @click="runAddPath">
+        <GlassButton type="primary" :loading="running" @click="runAddPath">
           {{ running ? "执行中..." : "加入 PATH" }}
-        </el-button>
-        <el-button :loading="running" @click="runRemovePath">
+        </GlassButton>
+        <GlassButton type="info" :loading="running" @click="runRemovePath">
           从 PATH 移除
-        </el-button>
+        </GlassButton>
       </div>
-    </el-card>
+    </GlassCard>
 
-    <el-card shadow="never" class="form-card">
+    <GlassCard shadow="never" class="form-card">
       <template #header>关于</template>
-      <el-descriptions :column="1" border>
-        <el-descriptions-item label="版本">{{ version }}</el-descriptions-item>
-        <el-descriptions-item label="CLI 入口">dhlr</el-descriptions-item>
-        <el-descriptions-item label="功能列表">
-          PDF 转图片（网格 / 分页）<br />
-          图片转 PDF <br />
-          PDF 合并 / 拆分 <br />
-          图片合并 / 裁剪
-        </el-descriptions-item>
-      </el-descriptions>
-    </el-card>
+      <dl class="desc-list">
+        <div class="desc-row">
+          <dt>版本</dt>
+          <dd>{{ version }}</dd>
+        </div>
+        <div class="desc-row">
+          <dt>CLI 入口</dt>
+          <dd>dhlr</dd>
+        </div>
+        <div class="desc-row">
+          <dt>功能列表</dt>
+          <dd>
+            PDF 转图片（网格 / 分页）<br />
+            图片转 PDF <br />
+            PDF 合并 / 拆分 <br />
+            图片合并 / 裁剪
+          </dd>
+        </div>
+      </dl>
+    </GlassCard>
 
-    <el-card shadow="never" class="form-card">
+    <GlassCard shadow="never" class="form-card">
       <template #header>快捷键</template>
-      <el-descriptions :column="1" border>
-        <el-descriptions-item label="拖拽导入">
-          所有页面都支持文件拖拽到投放区
-        </el-descriptions-item>
-        <el-descriptions-item label="排序调整">
-          在文件列表中拖拽条目即可调整顺序
-        </el-descriptions-item>
-      </el-descriptions>
-    </el-card>
+      <dl class="desc-list">
+        <div class="desc-row">
+          <dt>拖拽导入</dt>
+          <dd>所有页面都支持文件拖拽到投放区</dd>
+        </div>
+        <div class="desc-row">
+          <dt>排序调整</dt>
+          <dd>在文件列表中拖拽条目即可调整顺序</dd>
+        </div>
+      </dl>
+    </GlassCard>
   </div>
 </template>
+
+<style scoped>
+.desc-list {
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.desc-row {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  border-bottom: 1px solid var(--border);
+}
+.desc-row:last-child {
+  border-bottom: none;
+}
+.desc-row dt {
+  padding: 10px 12px;
+  background: var(--control-fill);
+  font-weight: 500;
+}
+.desc-row dd {
+  padding: 10px 12px;
+  margin: 0;
+}
+</style>

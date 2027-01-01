@@ -14,20 +14,20 @@ function handleConfirm() {
 </script>
 
 <template>
-  <el-dialog
+  <GlassDialog
     :model-value="isRevealed"
     :title="args[0]?.title ?? '请输入'"
     width="420px"
     @close="close"
   >
-    <el-input
+    <GlassInput
       v-model="value"
       :placeholder="args[0]?.placeholder ?? '请输入'"
       @keyup.enter="handleConfirm"
     />
     <template #footer>
-      <el-button @click="cancel">取消</el-button>
-      <el-button type="primary" @click="handleConfirm">确认</el-button>
+      <GlassButton @click="cancel">取消</GlassButton>
+      <GlassButton type="primary" @click="handleConfirm">确认</GlassButton>
     </template>
-  </el-dialog>
+  </GlassDialog>
 </template>

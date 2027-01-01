@@ -8,8 +8,8 @@ test.beforeEach(async ({ page }) => {
 test("表格使用蓝色渐变毛玻璃且数据行没有独立滤镜", async ({ page }) => {
   await page.goto("/#/system/schedule");
   await page.getByRole("button", { name: "恢复默认" }).click();
-  const table = page.locator(".el-table");
-  const row = table.locator(".el-table__row").first();
+  const table = page.locator(".gu-table");
+  const row = table.locator(".gu-table__row").first();
   await expect(row).toBeVisible();
   const style = await table.evaluate((element) => {
     const computed = getComputedStyle(element);
@@ -34,12 +34,12 @@ test("侧栏与当前导航项使用蓝色渐变玻璃材质", async ({ page }) 
   });
   expect(sidebarStyle.image).toContain("linear-gradient");
   expect(sidebarStyle.filter).toContain("blur");
-  const active = page.locator(".nav-item.active");
-  await expect(active).toHaveCSS("color", "rgb(0, 113, 227)");
+  const active = page.locator(".gu-menu__link.is-active");
+  await expect(active).toHaveCSS("color", "rgb(64, 158, 255)");
   const activeStyle = await active.evaluate(
-    (element) => getComputedStyle(element).backgroundImage,
+    (element) => getComputedStyle(element).backgroundColor,
   );
-  expect(activeStyle).toContain("linear-gradient");
+  expect(activeStyle).not.toBe("rgba(0, 0, 0, 0)");
 });
 
 test("深色模式保留蓝色玻璃材质与浅色正文", async ({ page }) => {
@@ -52,11 +52,11 @@ test("深色模式保留蓝色玻璃材质与浅色正文", async ({ page }) => 
     "background-image",
     /linear-gradient/,
   );
-  await expect(page.locator(".el-table")).toHaveCSS(
+  await expect(page.locator(".gu-table")).toHaveCSS(
     "background-image",
     /linear-gradient/,
   );
-  await expect(page.locator(".el-table")).toHaveCSS(
+  await expect(page.locator(".gu-table")).toHaveCSS(
     "color",
     "rgb(245, 245, 247)",
   );
@@ -68,12 +68,16 @@ test("降低透明度时表格和侧栏回退为无渐变实色", async ({ page 
     features: [{ name: "prefers-reduced-transparency", value: "reduce" }],
   });
   await page.goto("/#/system/schedule");
-  for (const selector of [".el-table", ".app-nav", ".nav-item.active"]) {
+  for (const selector of [
+    ".gu-table",
+    ".app-nav",
+    ".gu-menu__link.is-active",
+  ]) {
     const surface = page.locator(selector);
     await expect(surface).toHaveCSS("background-image", "none");
     await expect(surface).toHaveCSS("backdrop-filter", "none");
   }
-  await expect(page.locator(".el-table")).toHaveCSS(
+  await expect(page.locator(".gu-table")).toHaveCSS(
     "background-color",
     "rgb(247, 247, 249)",
   );
@@ -81,13 +85,10 @@ test("降低透明度时表格和侧栏回退为无渐变实色", async ({ page 
 
 test("关于与快捷键的描述内容不再使用遮挡玻璃的白底", async ({ page }) => {
   await page.goto("/#/system");
-  const descriptions = page.locator(".el-descriptions").first();
+  const descriptions = page.locator(".desc-list").first();
   await expect(descriptions).toBeVisible();
-  await expect(descriptions.locator(".el-descriptions__body")).toHaveCSS(
-    "background-color",
-    "rgba(0, 0, 0, 0)",
-  );
-  const label = descriptions.locator(".is-bordered-label").first();
+  await expect(descriptions).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const label = descriptions.locator(".desc-row dt").first();
   const labelColor = await label.evaluate(
     (element) => getComputedStyle(element).backgroundColor,
   );

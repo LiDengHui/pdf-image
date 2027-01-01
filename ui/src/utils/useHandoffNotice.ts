@@ -1,5 +1,5 @@
 import { onMounted, ref } from "vue";
-import { ElMessage } from "element-plus";
+import { toast } from "./feedback";
 
 /**
  * 首页"带文件过来"后的轻提示。
@@ -17,7 +17,7 @@ export function useHandoffNotice(key: string) {
       sessionStorage.removeItem(`dhlr:handoff:${key}`);
       if (n > 0) {
         count.value = n;
-        ElMessage.info(`已从首页带入 ${n} 个文件`);
+        toast.info(`已从首页带入 ${n} 个文件`);
       }
     } catch {
       // 提示失败不影响功能

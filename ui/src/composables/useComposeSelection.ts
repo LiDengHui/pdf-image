@@ -1,5 +1,5 @@
 import { ref, type Ref, watch } from "vue";
-import { ElMessageBox } from "element-plus";
+import { confirmAction } from "../utils/confirm";
 import type { PanelPage } from "../types/pageList";
 import type { ComposeDocs } from "./useComposeDocs";
 import type { ComposeSave } from "./useComposeSave";
@@ -90,19 +90,14 @@ export function useComposeSelection(
     const state = docs.value[doc];
     if (!state) return;
     if (indices.size > 1) {
-      try {
-        await ElMessageBox.confirm(
-          `将从${doc === 0 ? "左" : "右"}文档删除选中的 ${indices.size} 页，可通过「撤销」恢复。`,
-          "批量删除页面",
-          {
-            type: "warning",
-            confirmButtonText: "删除",
-            cancelButtonText: "取消",
-          },
-        );
-      } catch {
-        return;
-      }
+      const proceed = await confirmAction({
+        title: "批量删除页面",
+        content: `将从${doc === 0 ? "左" : "右"}文档删除选中的 ${indices.size} 页，可通过「撤销」恢复。`,
+        type: "warning",
+        confirmText: "删除",
+        cancelText: "取消",
+      });
+      if (!proceed) return;
     }
     const removed = [...indices]
       .sort((a, b) => a - b)

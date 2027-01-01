@@ -1,4 +1,6 @@
-import { createApp } from "vue";
+import { createApp, vaporInteropPlugin } from "vue";
+import GlassUI from "@dhlx/glass-ui";
+import "@dhlx/glass-ui/style.css";
 import App from "./App.vue";
 import router from "./router";
 import { DialogPlugin } from "./utils/dialog/plugin";
@@ -46,7 +48,11 @@ window.setTimeout(() => {
 }, 8000);
 
 try {
-  const app = createApp(App).use(router).use(DialogPlugin);
+  const app = createApp(App)
+    .use(vaporInteropPlugin)
+    .use(GlassUI, { locale: "zh-CN" })
+    .use(router)
+    .use(DialogPlugin);
   app.mount("#app");
 } catch (error) {
   showFatal(String(error));

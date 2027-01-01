@@ -1,12 +1,5 @@
 /* ===== 数据表：容器层蓝色磨砂，行与单元格保持透明 ===== */
-:root .el-table {
-  --el-table-border-color: var(--border-subtle);
-  --el-table-text-color: var(--text);
-  --el-table-header-bg-color: var(--table-header);
-  --el-table-header-text-color: var(--muted);
-  --el-table-row-hover-bg-color: var(--table-row-hover);
-  --el-table-bg-color: transparent;
-  --el-table-tr-bg-color: transparent;
+:root .gu-table {
   background:
     var(--table-glass) padding-box,
     var(--core-edge) border-box;
@@ -19,25 +12,31 @@
     0 8px 24px rgba(91, 121, 168, 0.08);
   overflow: hidden;
   font-size: var(--font-sm);
+  color: var(--text);
 }
-.el-table th.el-table__cell {
+:root .gu-table::before,
+:root .gu-table::after {
+  display: none;
+}
+:root .gu-table__th {
   font-weight: 600;
   font-size: var(--font-xs);
   letter-spacing: 0.02em;
   height: var(--row-height-compact);
-  padding: var(--cell-pad-y-compact) 0;
+  padding: var(--cell-pad-y-compact) 12px;
+  background: var(--table-header);
+  color: var(--muted);
+  border-bottom: 1px solid var(--border-subtle);
 }
-.el-table td.el-table__cell {
+:root .gu-table__td {
   height: var(--row-height);
-  padding: var(--cell-pad-y) 0;
-}
-.el-table--border::after,
-.el-table--group::after,
-.el-table::before {
-  display: none;
-}
-.el-table .cell {
+  padding: var(--cell-pad-y) 12px;
+  border-bottom-color: var(--border-subtle);
+  color: var(--text);
   line-height: 1.45;
+}
+:root .gu-table__row:hover .gu-table__td {
+  background: var(--table-row-hover);
 }
 
 /* 状态语义类：组件里用 class 而不是内联颜色，方便主题切换 */
@@ -88,6 +87,10 @@
     --description-label: var(--gray-100);
     --core-edge: var(--gray-50);
     --table-glass: var(--gray-50);
+    --glass-bg-surface: var(--gray-50);
+    --glass-bg-surface-hover: var(--gray-100);
+    --glass-bg-surface-strong: var(--gray-50);
+    --glass-bg-dropdown: var(--gray-50);
     --nav-active: var(--accent-soft);
     --nav-hover: var(--surface-subtle);
   }
@@ -95,11 +98,20 @@
   .app-nav,
   .activity-bar,
   .action-bar,
-  .el-dialog,
-  :root .el-alert,
-  :root .el-table,
-  :root .el-select-dropdown,
-  :root .el-picker-panel {
+  :root .gu-dialog,
+  :root .gu-dialog:not(.is-fullscreen),
+  :root .liquid-preview-host .gu-dialog,
+  :root .gu-alert,
+  :root .gu-table,
+  :root .gu-select__dropdown,
+  :root .gu-tag,
+  :root .gu-button,
+  :root .gu-segmented,
+  :root .gu-switch,
+  :root .gu-input,
+  :root .gu-input-number,
+  :root .gu-select__trigger,
+  :root .gu-slider__track {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
@@ -107,9 +119,9 @@
     opacity: 0.4;
     filter: none;
   }
-  .form-card,
+  .form-card.gu-card,
   .action-bar,
-  :root .el-table {
+  :root .gu-table {
     background: var(--gray-50);
     border-color: var(--border);
     box-shadow: none;
@@ -117,67 +129,75 @@
   .app-nav {
     box-shadow: none;
   }
-  .form-card::before {
+  .form-card.gu-card::before {
     display: none;
   }
-  .el-dialog.liquid-preview-dialog {
+  :root .gu-dialog,
+  :root .gu-dialog:not(.is-fullscreen),
+  :root .liquid-preview-host .gu-dialog {
     background: var(--gray-50);
     border-color: var(--border);
   }
-  :root .el-select-dropdown,
-  :root .el-picker-panel {
+  :root .gu-select__dropdown {
     background: var(--gray-50);
     border-color: var(--border);
   }
-  :root .el-descriptions__body {
+  :root .gu-alert,
+  :root .gu-segmented,
+  :root .gu-segmented__item,
+  :root .gu-switch,
+  :root .gu-tag,
+  :root .gu-input,
+  :root .gu-input-number,
+  :root .gu-select__trigger,
+  :root .gu-button.is-info,
+  :root .gu-button.btn-text {
     background: var(--gray-50);
+    background-color: var(--gray-50);
+    border-color: var(--border);
   }
-  :root .el-alert.el-alert,
-  :root .el-radio-button__inner,
-  :root
-    .el-radio-button.el-radio-button.is-active
-    .el-radio-button__original-radio
-    + .el-radio-button__inner,
-  :root .el-switch__core {
+  :root .gu-segmented__item.is-active {
     background: var(--gray-50);
     background-color: var(--gray-50);
   }
-  :root .el-switch.is-checked .el-switch__core {
+  :root .gu-switch.is-checked {
     background: var(--accent);
     background-color: var(--accent);
   }
-  :root .el-switch__action {
+  :root .gu-switch__thumb {
     background: var(--white);
   }
-  :root
-    .el-button:not(.el-button--primary):not(.el-button--success):not(
-      .el-button--warning
-    ):not(.el-button--danger):not(.el-button--info):not(.is-link):not(.is-text),
-  :root .el-input__count {
-    background: var(--gray-50);
-    background-color: var(--gray-50);
+  :root .gu-menu__link.is-active {
+    background: var(--accent-soft);
+    background-color: var(--accent-soft);
   }
-  :root .el-button--primary:not(.is-link):not(.is-text) {
+  :root .gu-button.is-primary {
+    background: var(--accent);
+    background-color: var(--accent);
+    border-color: transparent;
+  }
+  :root .gu-button.is-primary:hover:not(.is-disabled),
+  :root .gu-button.is-primary:active:not(.is-disabled) {
     background: var(--accent);
     background-color: var(--accent);
   }
 }
 
 @media (forced-colors: active) {
-  :root .el-input__wrapper,
-  :root .el-select__wrapper,
-  :root .el-textarea__inner {
+  :root .gu-input,
+  :root .gu-input-number,
+  :root .gu-select__trigger {
     color: FieldText;
     background: Field;
     border: 1px solid CanvasText;
     box-shadow: none;
   }
-  :root .el-select-dropdown,
-  :root .el-picker-panel,
-  :root .el-descriptions__body,
-  :root .el-descriptions__label,
-  :root .el-alert,
-  :root .el-input__count {
+  :root .gu-select__dropdown,
+  :root .gu-table,
+  :root .gu-alert,
+  :root .gu-tag,
+  :root .gu-dialog,
+  :root .gu-dialog:not(.is-fullscreen) {
     color: CanvasText;
     background: Canvas;
     border-color: CanvasText;
@@ -186,29 +206,34 @@
     -webkit-backdrop-filter: none;
   }
   :root
-    .el-alert
-    :is(
-      .el-alert__content,
-      .el-alert__title,
-      .el-alert__description,
-      .el-alert__close-btn
-    ) {
+    .gu-alert
+    :is(.gu-alert__body, .gu-alert__title, .gu-alert__desc, .gu-alert__close) {
     color: CanvasText;
   }
-  :root .el-button,
-  :root .el-radio-button__inner,
-  :root .el-switch__core {
+  :root .gu-button,
+  :root .gu-segmented,
+  :root .gu-segmented__item,
+  :root .gu-switch {
     color: ButtonText;
     background: ButtonFace;
     border-color: ButtonText;
     box-shadow: none;
   }
-  :root .el-switch__action {
+  :root .gu-switch__thumb {
     background: ButtonText;
     box-shadow: none;
   }
-  :root .el-switch.is-checked .el-switch__core {
+  :root .gu-switch.is-checked {
     color: HighlightText;
     background: Highlight;
+  }
+  :root .gu-table__th {
+    color: CanvasText;
+    background: Canvas;
+    border-color: CanvasText;
+  }
+  :root .gu-table__td {
+    color: CanvasText;
+    border-color: CanvasText;
   }
 }

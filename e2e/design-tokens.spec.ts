@@ -20,9 +20,8 @@ test("根圆角、间距和控件尺寸符合规范", async ({ page }) => {
         "--space-10",
         "--space-12",
         "--layout-bottom-safe",
-        "--el-component-size",
-        "--el-component-size-small",
-        "--el-component-size-large",
+        "--glass-control-height",
+        "--glass-font-size",
       ].map((name) => [name, style.getPropertyValue(name).trim()]),
     );
   });
@@ -36,9 +35,8 @@ test("根圆角、间距和控件尺寸符合规范", async ({ page }) => {
     "--space-10": "40px",
     "--space-12": "48px",
     "--layout-bottom-safe": "88px",
-    "--el-component-size": "32px",
-    "--el-component-size-small": "24px",
-    "--el-component-size-large": "40px",
+    "--glass-control-height": "35px",
+    "--glass-font-size": "14px",
   });
   await expect(page.locator(".app-titlebar")).toHaveCSS("height", "40px");
   await expect(page.locator(".main-area")).toHaveCSS(
@@ -59,7 +57,10 @@ test("共享组件使用统一圆角、间距和导航尺寸", async ({ page }) 
     "border-radius",
     "16px",
   );
-  await expect(page.locator(".nav-item").first()).toHaveCSS("height", "28px");
+  await expect(page.locator(".gu-menu__link").first()).toHaveCSS(
+    "height",
+    "35px",
+  );
   await expect(page.locator(".sidebar-search")).toHaveCSS(
     "border-radius",
     "8px",
@@ -72,8 +73,8 @@ test("共享组件使用统一圆角、间距和导航尺寸", async ({ page }) 
   await page.goto("/#/pdf/merge");
   const card = page.locator(".form-card").first();
   await expect(card).toHaveCSS("border-radius", "16px");
-  await expect(card.locator(".el-card__body")).toHaveCSS("padding", "16px");
-  await expect(card.locator(".el-card__header")).toHaveCSS(
+  await expect(card.locator(".gu-card__body")).toHaveCSS("padding", "16px");
+  await expect(card.locator(".gu-card__header")).toHaveCSS(
     "padding",
     "12px 16px",
   );
@@ -81,7 +82,7 @@ test("共享组件使用统一圆角、间距和导航尺寸", async ({ page }) 
   const optical = await card.evaluate((element) => {
     const before = getComputedStyle(element, "::before");
     const header = getComputedStyle(
-      element.querySelector(".el-card__header") as Element,
+      element.querySelector(".gu-card__header") as Element,
     );
     return {
       blend: before.mixBlendMode,
@@ -96,7 +97,7 @@ test("共享组件使用统一圆角、间距和导航尺寸", async ({ page }) 
   });
 
   await page.keyboard.press("Control+k");
-  await expect(page.locator(".palette")).toHaveCSS("border-radius", "24px");
+  await expect(page.locator(".gu-dialog")).toHaveCSS("border-radius", "24px");
 });
 
 test("文档卡与缩略图满足同心圆角且页码为 24px", async ({ page }) => {

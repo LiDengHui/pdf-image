@@ -1,6 +1,7 @@
 import { ref, type ComputedRef, type Ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { toast } from "../utils/feedback";
+import { confirmAction } from "../utils/confirm";
 import type { PanelPage } from "../types/pageList";
 import { type FileSignature } from "../types/compose";
 import type { ComposeDocs } from "./useComposeDocs";
@@ -90,7 +91,7 @@ export function useComposeSave(core: ComposeDocs): ComposeSave {
     docs.value = next;
     undo.value = null;
     if (undoTimer) clearTimeout(undoTimer);
-    ElMessage.success("已撤销删除");
+    toast.success("已撤销删除");
   }
 
   function clearUndoTimer() {
@@ -149,7 +150,7 @@ export function useComposeSave(core: ComposeDocs): ComposeSave {
       };
     }
     docs.value = next;
-    ElMessage.success("已撤销所有未保存修改");
+    toast.success("已撤销所有未保存修改");
   }
 
   function panelPlan(index: 0 | 1, output?: string, replaceOriginal = false) {
@@ -205,7 +206,7 @@ export function useComposeSave(core: ComposeDocs): ComposeSave {
 
   async function save(index: 0 | 1) {
     if (!docs.value[index]) {
-      ElMessage.warning("请先载入文档");
+      toast.warning("请先载入文档");
       return;
     }
     saveTarget.value = index;
@@ -246,19 +247,14 @@ export function useComposeSave(core: ComposeDocs): ComposeSave {
         // 读取失败不阻断保存
       }
       if (changed) {
-        try {
-          await ElMessageBox.confirm(
-            `${index === 0 ? "左" : "右"}侧原文件在编辑期间被外部修改过，直接保存会覆盖这些改动。仍要继续吗？`,
-            "原文件已变更",
-            {
-              type: "error",
-              confirmButtonText: "仍要覆盖",
-              cancelButtonText: "取消",
-            },
-          );
-        } catch {
-          return;
-        }
+        const proceed = await confirmAction({
+          title: "原文件已变更",
+          content: `${index === 0 ? "左" : "右"}侧原文件在编辑期间被外部修改过，直接保存会覆盖这些改动。仍要继续吗？`,
+          type: "error",
+          confirmText: "仍要覆盖",
+          cancelText: "取消",
+        });
+        if (!proceed) return;
       }
     }
 
@@ -302,7 +298,7 @@ export function useComposeSave(core: ComposeDocs): ComposeSave {
       const backupCount = result.backups?.length ?? 0;
       const suffix = backupCount ? `，已备份 ${backupCount} 个原文件` : "";
       saveStatus.value = "正在写入文件…";
-      ElMessage.success(`已保存 ${written.length} 个 PDF${suffix}`);
+      toast.success(`已保存 ${written.length} 个 PDF${suffix}`);
       // 新建文档：保存后把输出路径设为该面板的原文件并重新载入
       for (const { index, output } of newDocTargets) {
         if (docs.value[index] && !docs.value[index].path) {
@@ -329,7 +325,7 @@ export function useComposeSave(core: ComposeDocs): ComposeSave {
       const message = locked
         ? `无法覆盖原文件：它可能被其他程序（如 PDF 阅读器）占用。请关闭后重试，或用「另存为」保存到新位置。当前编辑未丢失。`
         : `保存失败：${raw}。原文件与当前编辑均未丢失，可重试或另存为。`;
-      ElMessage({ type: "error", message, duration: 6000 });
+      toast.error(message);
     } finally {
       busy.value = false;
       saveStatus.value = "";

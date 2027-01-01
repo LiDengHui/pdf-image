@@ -1,5 +1,5 @@
 import { ref, type Ref } from "vue";
-import { ElMessage } from "element-plus";
+import { toast } from "../utils/feedback";
 import { registerFileDrop, setActiveFileDrop } from "../utils/fileDrop";
 import { flyPageBetween } from "../utils/motion";
 import type { DropMode, DropTarget, PanelPage } from "../types/pageList";
@@ -101,18 +101,18 @@ export function useComposeDrag(
           const staged = await core.stageFile(path, `img-${core.nextId.value}`);
           pages.push({ id: core.nextId.value++, kind: "image", path: staged });
         } catch (error) {
-          ElMessage.error(String(error));
+          toast.error(String(error));
         }
       }
       const next = docs.value.slice();
       next[slot] = { ...state, pages, dirty: true };
       docs.value = next;
-      ElMessage.success(
+      toast.success(
         `已向${slot === 0 ? "左" : "右"}文档插入 ${images.length} 张图片`,
       );
     }
     if (paths.length && !pdfs.length && !images.length) {
-      ElMessage.warning("仅支持 PDF 或 PNG/JPG 图片");
+      toast.warning("仅支持 PDF 或 PNG/JPG 图片");
     }
   }
 
@@ -282,7 +282,7 @@ export function useComposeDrag(
 
     if (sameDoc) selection.clearSelection(target.doc);
     else flyPageBetween(flightSource, flightTarget);
-    ElMessage.success(
+    toast.success(
       `已插入 ${copies.length} 页到${target.doc === 0 ? "左" : "右"}文档第 ${target.index + 1} 页位置`,
     );
   }

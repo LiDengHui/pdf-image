@@ -1,6 +1,7 @@
 import { ref, computed, watch, inject, onMounted } from "vue";
 import { invoke } from "@tauri-apps/api/core";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { toast } from "../utils/feedback";
+import { confirmAction } from "../utils/confirm";
 import { useSessionState } from "../utils/sessionState";
 import { isMac } from "../utils/platform";
 import {
@@ -68,10 +69,10 @@ export function useNetworkSplit() {
           adapters.value.find((a) => a.kind === "wifi")?.if_index ?? null;
       }
       if (adapters.value.length === 0) {
-        ElMessage.warning("未找到活动的 IPv4 网卡");
+        toast.warning("未找到活动的 IPv4 网卡");
       }
     } catch (e: any) {
-      ElMessage.error(typeof e === "string" ? e : e?.message || String(e));
+      toast.error(typeof e === "string" ? e : e?.message || String(e));
     } finally {
       loading.value = false;
     }
@@ -98,7 +99,7 @@ export function useNetworkSplit() {
       });
       showConflictHelp.value = check.value.conflict;
     } catch (e: any) {
-      ElMessage.error(typeof e === "string" ? e : e?.message || String(e));
+      toast.error(typeof e === "string" ? e : e?.message || String(e));
     } finally {
       checking.value = false;
     }
@@ -110,7 +111,7 @@ export function useNetworkSplit() {
     try {
       status.value = await invoke<SplitStatus>("net_split_status");
     } catch (e: any) {
-      ElMessage.error(typeof e === "string" ? e : e?.message || String(e));
+      toast.error(typeof e === "string" ? e : e?.message || String(e));
     } finally {
       statusLoading.value = false;
     }
@@ -134,7 +135,7 @@ export function useNetworkSplit() {
 
   function saveRule() {
     if (!isValidCidr(ruleForm.value.prefix)) {
-      ElMessage.warning("目标网段格式不正确，应为 CIDR 格式，如 100.64.0.0/16");
+      toast.warning("目标网段格式不正确，应为 CIDR 格式，如 100.64.0.0/16");
       return;
     }
     const rule = {
@@ -150,26 +151,21 @@ export function useNetworkSplit() {
   }
 
   async function removeRule(index: number) {
-    try {
-      await ElMessageBox.confirm(
-        `确定删除规则「${rules.value[index].prefix} → ${
-          rules.value[index].outlet === "wired" ? "有线" : "WiFi"
-        }」吗？`,
-        "删除规则",
-        {
-          type: "warning",
-          confirmButtonText: "删除",
-          cancelButtonText: "取消",
-        },
-      );
-    } catch {
-      return;
-    }
+    const proceed = await confirmAction({
+      title: "删除规则",
+      content: `确定删除规则「${rules.value[index].prefix} → ${
+        rules.value[index].outlet === "wired" ? "有线" : "WiFi"
+      }」吗？`,
+      type: "warning",
+      confirmText: "删除",
+      cancelText: "取消",
+    });
+    if (!proceed) return;
     rules.value.splice(index, 1);
   }
   async function doApply(force: boolean) {
     if (wiredSel.value == null || wifiSel.value == null) {
-      ElMessage.warning("请先选择有线网卡与 WiFi 网卡");
+      toast.warning("请先选择有线网卡与 WiFi 网卡");
       return;
     }
     applying.value = true;
@@ -186,7 +182,7 @@ export function useNetworkSplit() {
         },
       });
       status.value = result;
-      ElMessage.success(
+      toast.success(
         result.applied ? "分流配置已生效" : `已应用：${result.detail}`,
       );
       log(`应用分流配置（force=${force}）：${result.detail}`);
@@ -195,24 +191,18 @@ export function useNetworkSplit() {
       const msg = typeof e === "string" ? e : e?.message || String(e);
       if (!force && msg.startsWith("CONFLICT:")) {
         // 冲突二次确认：仍要应用 / 先处理冲突
-        try {
-          await ElMessageBox.confirm(
-            `${msg.replace(/^CONFLICT:\s*/, "")} 仍要强制应用吗？`,
-            "检测到同网段冲突",
-            {
-              type: "warning",
-              confirmButtonText: "仍要应用",
-              cancelButtonText: "先处理冲突",
-              distinguishCancelAndClose: true,
-            },
-          );
-          await doApply(true);
-        } catch {
-          showConflictHelp.value = true;
-        }
+        const forceApply = await confirmAction({
+          title: "检测到同网段冲突",
+          content: `${msg.replace(/^CONFLICT:\s*/, "")} 仍要强制应用吗？`,
+          type: "warning",
+          confirmText: "仍要应用",
+          cancelText: "先处理冲突",
+        });
+        if (forceApply) await doApply(true);
+        else showConflictHelp.value = true;
         return;
       }
-      ElMessage.error(msg);
+      toast.error(msg);
       log(`应用失败：${msg}`);
     } finally {
       applying.value = false;
@@ -221,65 +211,55 @@ export function useNetworkSplit() {
 
   async function apply() {
     if (wiredSel.value == null || wifiSel.value == null) {
-      ElMessage.warning("请先选择有线网卡与 WiFi 网卡");
+      toast.warning("请先选择有线网卡与 WiFi 网卡");
       return;
     }
     if (rules.value.length === 0) {
-      ElMessage.warning("请至少添加一条分流规则");
+      toast.warning("请至少添加一条分流规则");
       return;
     }
     for (let i = 0; i < rules.value.length; i++) {
       if (!isValidCidr(rules.value[i].prefix)) {
-        ElMessage.warning(
+        toast.warning(
           `第 ${i + 1} 条规则的目标网段格式不正确（${rules.value[i].prefix || "空"}），应为 CIDR 格式，如 100.64.0.0/16`,
         );
         return;
       }
     }
-    try {
-      await ElMessageBox.confirm(
-        isMac
-          ? `将按 ${rules.value.length} 条规则添加分流路由，并调整网络服务顺序使默认流量走有线。macOS 的分流路由不随系统重启保留，重启后需重新应用。非管理员运行时会请求管理员授权。`
-          : `将修改两块网卡的跃点数，并按 ${rules.value.length} 条规则添加持久化静态路由。非管理员运行时会弹出 UAC 授权窗口。`,
-        "确认应用分流配置",
-        {
-          type: "warning",
-          confirmButtonText: "应用",
-          cancelButtonText: "取消",
-        },
-      );
-    } catch {
-      return;
-    }
+    const proceed = await confirmAction({
+      title: "确认应用分流配置",
+      content: isMac
+        ? `将按 ${rules.value.length} 条规则添加分流路由，并调整网络服务顺序使默认流量走有线。macOS 的分流路由不随系统重启保留，重启后需重新应用。非管理员运行时会请求管理员授权。`
+        : `将修改两块网卡的跃点数，并按 ${rules.value.length} 条规则添加持久化静态路由。非管理员运行时会弹出 UAC 授权窗口。`,
+      type: "warning",
+      confirmText: "应用",
+      cancelText: "取消",
+    });
+    if (!proceed) return;
     await doApply(false);
   }
 
   async function restore() {
-    try {
-      await ElMessageBox.confirm(
-        isMac
-          ? "将删除本功能添加的分流路由，并恢复应用前的网络服务顺序。"
-          : "将删除本功能添加的静态路由，并恢复两块网卡应用前的跃点配置。",
-        "确认还原默认配置",
-        {
-          type: "warning",
-          confirmButtonText: "还原",
-          cancelButtonText: "取消",
-        },
-      );
-    } catch {
-      return;
-    }
+    const proceed = await confirmAction({
+      title: "确认还原默认配置",
+      content: isMac
+        ? "将删除本功能添加的分流路由，并恢复应用前的网络服务顺序。"
+        : "将删除本功能添加的静态路由，并恢复两块网卡应用前的跃点配置。",
+      type: "warning",
+      confirmText: "还原",
+      cancelText: "取消",
+    });
+    if (!proceed) return;
     restoring.value = true;
     try {
       const result = await invoke<SplitStatus>("net_split_restore");
       status.value = result;
-      ElMessage.success("已还原到应用前状态");
+      toast.success("已还原到应用前状态");
       log(`还原默认配置：${result.detail}`);
       await refreshAdapters();
     } catch (e: any) {
       const msg = typeof e === "string" ? e : e?.message || String(e);
-      ElMessage.error(msg);
+      toast.error(msg);
       log(`还原失败：${msg}`);
     } finally {
       restoring.value = false;
@@ -288,29 +268,24 @@ export function useNetworkSplit() {
 
   async function applyStaticIp() {
     if (wifiSel.value == null) {
-      ElMessage.warning("请先选择 WiFi 网卡");
+      toast.warning("请先选择 WiFi 网卡");
       return;
     }
     if (!staticIp.value.trim() || !staticGateway.value.trim()) {
-      ElMessage.warning("请填写静态 IP 与网关");
+      toast.warning("请填写静态 IP 与网关");
       return;
     }
-    try {
-      const wifiName = isMac
-        ? (adapters.value.find((a) => a.if_index === wifiSel.value)?.name ?? "")
-        : `ifIndex ${wifiSel.value}`;
-      await ElMessageBox.confirm(
-        `将把 WiFi 网卡（${wifiName}）改为静态 IP ${staticIp.value}/${staticPrefix.value}，网关 ${staticGateway.value}。原 DHCP 地址会被移除。`,
-        "确认设置静态 IP",
-        {
-          type: "warning",
-          confirmButtonText: "设置",
-          cancelButtonText: "取消",
-        },
-      );
-    } catch {
-      return;
-    }
+    const wifiName = isMac
+      ? (adapters.value.find((a) => a.if_index === wifiSel.value)?.name ?? "")
+      : `ifIndex ${wifiSel.value}`;
+    const proceed = await confirmAction({
+      title: "确认设置静态 IP",
+      content: `将把 WiFi 网卡（${wifiName}）改为静态 IP ${staticIp.value}/${staticPrefix.value}，网关 ${staticGateway.value}。原 DHCP 地址会被移除。`,
+      type: "warning",
+      confirmText: "设置",
+      cancelText: "取消",
+    });
+    if (!proceed) return;
     settingIp.value = true;
     try {
       const result = await invoke<string>("net_split_set_static_ip", {
@@ -321,13 +296,13 @@ export function useNetworkSplit() {
           gateway: staticGateway.value.trim(),
         },
       });
-      ElMessage.success(result);
+      toast.success(result);
       log(result);
       await refreshAdapters();
       await runCheck();
     } catch (e: any) {
       const msg = typeof e === "string" ? e : e?.message || String(e);
-      ElMessage.error(msg);
+      toast.error(msg);
       log(`设置静态 IP 失败：${msg}`);
     } finally {
       settingIp.value = false;
@@ -341,7 +316,7 @@ export function useNetworkSplit() {
     try {
       audit.value = await invoke<AuditEntry[]>("net_split_audit");
     } catch (e: any) {
-      ElMessage.error(typeof e === "string" ? e : e?.message || String(e));
+      toast.error(typeof e === "string" ? e : e?.message || String(e));
     } finally {
       auditLoading.value = false;
     }

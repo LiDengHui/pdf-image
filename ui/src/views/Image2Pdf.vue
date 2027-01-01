@@ -64,52 +64,58 @@ function run() {
       @drop="onDrop"
     />
 
-    <el-card shadow="never" class="form-card">
+    <GlassCard shadow="never" class="form-card">
       <template #header>图片列表</template>
       <div class="form-row-btns">
-        <el-button @click="addFiles">添加文件</el-button>
-        <el-button @click="useDir">使用目录</el-button>
-        <el-button @click="inputs = []">清空</el-button>
+        <GlassButton type="info" @click="addFiles">添加文件</GlassButton>
+        <GlassButton type="info" @click="useDir">使用目录</GlassButton>
+        <GlassButton type="info" @click="inputs = []">清空</GlassButton>
       </div>
       <SortableFileList v-model="inputs" />
-    </el-card>
+    </GlassCard>
 
-    <el-card shadow="never" class="form-card">
+    <GlassCard shadow="never" class="form-card">
       <template #header>参数与输出</template>
-      <el-form inline label-width="auto">
-        <el-form-item label="DPI">
-          <el-input v-model="dpi" style="width: 110px" />
-        </el-form-item>
-        <el-form-item label="页面模式">
-          <el-radio-group v-model="pageSize">
-            <el-radio-button value="original">原始尺寸</el-radio-button>
-            <el-radio-button value="a4">适配 A4</el-radio-button>
-          </el-radio-group>
-        </el-form-item>
-      </el-form>
-      <el-form label-width="80px">
-        <el-form-item label="输出 PDF">
-          <el-input
+      <div class="form-inline">
+        <div class="form-item">
+          <span class="form-label">DPI</span>
+          <GlassInput v-model="dpi" style="width: 110px" />
+        </div>
+        <div class="form-item">
+          <span class="form-label">页面模式</span>
+          <GlassSegmented
+            v-model="pageSize"
+            :options="[
+              { label: '原始尺寸', value: 'original' },
+              { label: '适配 A4', value: 'a4' },
+            ]"
+          />
+        </div>
+      </div>
+      <GlassForm label-width="80px">
+        <GlassFormItem label="输出 PDF">
+          <GlassInput
             v-model="output"
             placeholder="留空则输出到第一个输入所在目录，文件名相同、后缀为 .pdf"
             clearable
           />
-          <el-button
+          <GlassButton
+            type="info"
             :disabled="running"
             style="margin-left: var(--space-2)"
             @click="pickSave"
           >
             保存为
-          </el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+          </GlassButton>
+        </GlassFormItem>
+      </GlassForm>
+    </GlassCard>
 
     <div class="action-bar">
       <div class="muted-text">目录模式下只保留一个目录输入。</div>
-      <el-button type="primary" :loading="running" @click="run">
+      <GlassButton type="primary" :loading="running" @click="run">
         {{ running ? "执行中..." : "开始执行" }}
-      </el-button>
+      </GlassButton>
     </div>
   </div>
 </template>

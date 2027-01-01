@@ -139,7 +139,7 @@ test("拖拽页面到另一行上半部触发前插，页数不变并提示", as
 
   // 同面板拖拽是移动，总数不变
   await expect(panel.locator(".virtual-row")).toHaveCount(2);
-  await expect(page.locator(".el-message").last()).toContainText(
+  await expect(page.locator(".gu-message").last()).toContainText(
     /已插入|已移动/,
   );
 });
@@ -200,7 +200,7 @@ test("页码跳转：非法页码提示、合法页码滚动", async ({ page }) 
   // 非法页码
   await jumpInput.fill("0");
   await jumpInput.press("Enter");
-  await expect(page.locator(".el-message").last()).toContainText(
+  await expect(page.locator(".gu-message").last()).toContainText(
     "页码需在 1–25 之间",
   );
 
@@ -242,7 +242,10 @@ test("编辑后显示未保存修改提示", async ({ page }) => {
 test("离开页面时清理临时会话", async ({ page }) => {
   await loadLeft(page);
   // 用侧栏导航做 SPA 跳转（不刷新页面，保留 mock 状态）
-  await page.getByRole("button", { name: "PDF 合并" }).click();
+  await page
+    .locator(".app-nav")
+    .getByRole("menuitem", { name: "PDF 合并" })
+    .click();
   await expect(page).toHaveURL(/#\/pdf\/merge$/);
 
   const list = await calls(page);

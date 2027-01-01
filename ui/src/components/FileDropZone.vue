@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { UploadFilled } from "@element-plus/icons-vue";
-import { ElMessage } from "element-plus";
 import { onBeforeUnmount, ref } from "vue";
 import {
   pasteClipboardIntoActive,
@@ -9,6 +7,8 @@ import {
   setActiveFileDrop,
 } from "../utils/fileDrop";
 import { useRoute } from "vue-router";
+import { GlassIcon } from "@dhlx/glass-ui";
+import { toast } from "../utils/feedback";
 
 const route = useRoute();
 const props = withDefaults(
@@ -40,7 +40,7 @@ async function onPasteClick() {
   pasting.value = true;
   try {
     const paths = await pasteClipboardIntoActive();
-    if (!paths.length) ElMessage.info("剪贴板里没有可粘贴的文件或图片");
+    if (!paths.length) toast.info("剪贴板里没有可粘贴的文件或图片");
   } finally {
     pasting.value = false;
   }
@@ -84,22 +84,16 @@ function onDrop(event: DragEvent) {
     @dragleave="onDragLeave"
     @drop="onDrop"
   >
-    <el-icon :size="24" class="drop-zone-icon"><UploadFilled /></el-icon>
+    <GlassIcon icon="ep:upload" size="large" class="drop-zone-icon" />
     <span class="drop-zone-title">{{ title }}</span>
     <span class="drop-zone-hint">{{ hint }}</span>
     <span class="drop-zone-paste-hint">可直接 Ctrl/⌘+V 粘贴</span>
     <div class="drop-zone-chips">
-      <el-tag
-        v-for="chip in chips"
-        :key="chip"
-        size="small"
-        type="info"
-        effect="plain"
-      >
+      <GlassTag v-for="chip in chips" :key="chip" size="small" type="info">
         {{ chip }}
-      </el-tag>
+      </GlassTag>
     </div>
-    <el-button
+    <GlassButton
       class="drop-zone-paste"
       size="small"
       :disabled="!canPaste || pasting"
@@ -107,6 +101,6 @@ function onDrop(event: DragEvent) {
       @click="onPasteClick"
     >
       粘贴
-    </el-button>
+    </GlassButton>
   </div>
 </template>

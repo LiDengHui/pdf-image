@@ -24,6 +24,7 @@ import {
   type ParsedLeave,
   type Unit,
 } from "../utils/leave";
+import { toast } from "../utils/feedback";
 
 export function useLeave() {
   const cfg = reactive<LeaveConfig>({
@@ -122,7 +123,7 @@ export function useLeave() {
     cfg.quotas = cfg.quotas.filter((q) => q.year !== year.value);
     syncQuotaInputs();
     void saveNow();
-    ElMessage.success(`已清空 ${year.value} 年的额度设置`);
+    toast.success(`已清空 ${year.value} 年的额度设置`);
   }
 
   // ---------- 统计 ----------
@@ -199,17 +200,17 @@ export function useLeave() {
 
   function addRecord() {
     if (!form.date) {
-      ElMessage.warning("请选择请假日期");
+      toast.warning("请选择请假日期");
       return;
     }
     const value = Number(form.duration);
     if (!Number.isFinite(value) || value <= 0) {
-      ElMessage.warning("请假时长必须大于 0");
+      toast.warning("请假时长必须大于 0");
       return;
     }
     const hours = toHours(value, form.unit);
     if (hours <= 0) {
-      ElMessage.warning("请假时长太小，换算后不足 0.01 小时");
+      toast.warning("请假时长太小，换算后不足 0.01 小时");
       return;
     }
     const result = upsertRecord({
@@ -224,7 +225,7 @@ export function useLeave() {
     year.value = yearOf(form.date);
     form.note = "";
     void saveNow();
-    ElMessage.success(
+    toast.success(
       result === "replaced"
         ? `该时间段已有请假，已覆盖为 ${kindLabel(form.kind)} ${describeHours(hours)}`
         : `已登记 ${kindLabel(form.kind)} ${describeHours(hours)}`,
@@ -236,9 +237,7 @@ export function useLeave() {
     if (index >= 0) {
       const [removed] = cfg.records.splice(index, 1);
       void saveNow();
-      ElMessage.success(
-        `已删除 ${removed.date} 的${kindLabel(removed.kind)}记录`,
-      );
+      toast.success(`已删除 ${removed.date} 的${kindLabel(removed.kind)}记录`);
     }
   }
 
@@ -250,7 +249,7 @@ export function useLeave() {
 
   async function doParse() {
     if (!pasteText.value.trim()) {
-      ElMessage.warning("请先粘贴请假数据");
+      toast.warning("请先粘贴请假数据");
       return;
     }
     parsing.value = true;
@@ -260,12 +259,12 @@ export function useLeave() {
         // Tauri v2 的命令参数默认按 camelCase 匹配（Rust 侧 hours_per_day）
         hoursPerDay: hoursPerDay.value,
       });
-      ElMessage.success(
+      toast.success(
         `解析到 ${parsed.value.length} 条记录，确认无误后点击「确认导入」`,
       );
     } catch (e: any) {
       parsed.value = [];
-      ElMessage.error(typeof e === "string" ? e : e?.message || String(e));
+      toast.error(typeof e === "string" ? e : e?.message || String(e));
     } finally {
       parsing.value = false;
     }
@@ -298,7 +297,7 @@ export function useLeave() {
     parsed.value = [];
     pasteText.value = "";
     void saveNow();
-    ElMessage.success(
+    toast.success(
       `已导入 ${added + replaced} 条：新增 ${added} 条，覆盖 ${replaced} 条`,
     );
   }
@@ -317,7 +316,7 @@ export function useLeave() {
       cfg.quotas = saved.quotas ?? [];
       cfg.records = saved.records ?? [];
     } catch (e: any) {
-      ElMessage.error(typeof e === "string" ? e : e?.message || String(e));
+      toast.error(typeof e === "string" ? e : e?.message || String(e));
     } finally {
       loaded.value = true;
       syncQuotaInputs();
@@ -343,7 +342,7 @@ export function useLeave() {
     try {
       await invoke("leave_save", { cfg: JSON.parse(JSON.stringify(cfg)) });
     } catch (e: any) {
-      ElMessage.error(typeof e === "string" ? e : e?.message || String(e));
+      toast.error(typeof e === "string" ? e : e?.message || String(e));
     } finally {
       saving.value = false;
     }

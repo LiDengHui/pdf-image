@@ -6,7 +6,7 @@ defineProps<DialogContentProps<undefined, [ConfirmOptions]>>();
 </script>
 
 <template>
-  <el-dialog
+  <GlassDialog
     :model-value="isRevealed"
     :title="args[0]?.title ?? '提示'"
     :width="args[0]?.width ?? '420px'"
@@ -14,12 +14,12 @@ defineProps<DialogContentProps<undefined, [ConfirmOptions]>>();
   >
     <p>{{ args[0]?.content }}</p>
     <template #footer>
-      <el-button @click="cancel">
+      <GlassButton @click="cancel">
         {{ args[0]?.cancelText ?? "取消" }}
-      </el-button>
-      <el-button type="primary" @click="confirm()">
+      </GlassButton>
+      <GlassButton type="primary" @click="confirm()">
         {{ args[0]?.confirmText ?? "确认" }}
-      </el-button>
+      </GlassButton>
     </template>
-  </el-dialog>
+  </GlassDialog>
 </template>

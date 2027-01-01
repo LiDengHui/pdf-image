@@ -93,67 +93,78 @@ async function run() {
       @drop="onDrop"
     />
 
-    <el-card shadow="never" class="form-card">
+    <GlassCard shadow="never" class="form-card">
       <template #header>文件</template>
       <div class="form-row-btns">
-        <el-button @click="pickFiles">添加 PDF</el-button>
-        <el-button @click="inputs = []">清空</el-button>
+        <GlassButton type="info" @click="pickFiles">添加 PDF</GlassButton>
+        <GlassButton type="info" @click="inputs = []">清空</GlassButton>
       </div>
       <SortableFileList v-model="inputs" />
-      <el-form label-width="80px" style="margin-top: var(--space-3)">
-        <el-form-item label="输出目录">
-          <el-input
+      <GlassForm label-width="80px" style="margin-top: var(--space-3)">
+        <GlassFormItem label="输出目录">
+          <GlassInput
             v-model="output"
             placeholder="留空则在原文件旁创建输出目录"
             clearable
           />
-          <el-button
+          <GlassButton
+            type="info"
             :disabled="running"
             style="margin-left: var(--space-2)"
             @click="pickFolder"
           >
             选择目录
-          </el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+          </GlassButton>
+        </GlassFormItem>
+      </GlassForm>
+    </GlassCard>
 
-    <el-card shadow="never" class="form-card">
+    <GlassCard shadow="never" class="form-card">
       <template #header>参数设置</template>
-      <el-form label-width="70px">
-        <el-form-item label="输出模式">
-          <el-radio-group v-model="mode">
-            <el-radio-button value="grid">网格图</el-radio-button>
-            <el-radio-button value="pages">分页图片</el-radio-button>
-          </el-radio-group>
-        </el-form-item>
-      </el-form>
-      <el-form inline label-width="auto">
-        <el-form-item label="DPI">
-          <el-input v-model="dpi" style="width: 110px" />
-        </el-form-item>
-        <el-form-item label="列数">
-          <el-input v-model="columns" style="width: 110px" />
-        </el-form-item>
-        <el-form-item label="线程数">
-          <el-input v-model="threads" placeholder="auto" style="width: 110px" />
-        </el-form-item>
-      </el-form>
-    </el-card>
+      <GlassForm label-width="70px">
+        <GlassFormItem label="输出模式">
+          <GlassSegmented
+            v-model="mode"
+            :options="[
+              { label: '网格图', value: 'grid' },
+              { label: '分页图片', value: 'pages' },
+            ]"
+          />
+        </GlassFormItem>
+      </GlassForm>
+      <div class="form-inline">
+        <div class="form-item">
+          <span class="form-label">DPI</span>
+          <GlassInput v-model="dpi" style="width: 110px" />
+        </div>
+        <div class="form-item">
+          <span class="form-label">列数</span>
+          <GlassInput v-model="columns" style="width: 110px" />
+        </div>
+        <div class="form-item">
+          <span class="form-label">线程数</span>
+          <GlassInput
+            v-model="threads"
+            placeholder="auto"
+            style="width: 110px"
+          />
+        </div>
+      </div>
+    </GlassCard>
 
     <div class="action-bar">
       <div>
         <div class="action-title">执行准备</div>
         <div class="muted-text">多个文件将按列表顺序逐个执行。</div>
       </div>
-      <el-button
+      <GlassButton
         type="primary"
         :loading="running"
         :disabled="inputs.length === 0"
         @click="run"
       >
         {{ running ? "执行中..." : "开始执行" }}
-      </el-button>
+      </GlassButton>
     </div>
   </div>
 </template>

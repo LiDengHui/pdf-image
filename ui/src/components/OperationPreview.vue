@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { ZoomIn, ZoomOut } from "@element-plus/icons-vue";
+import AppIcon from "./AppIcon.vue";
 import type { PreviewItem } from "../utils/useOperationPreview";
 
 defineProps<{
@@ -47,7 +47,7 @@ function onZoom(delta: number) {
 </script>
 
 <template>
-  <el-card
+  <GlassCard
     v-if="items.length || loading || error"
     shadow="never"
     class="preview-card"
@@ -56,14 +56,15 @@ function onZoom(delta: number) {
       <div class="preview-head">
         <span>{{ title || "结果预览" }}</span>
         <span class="muted-text preview-count">{{ items.length }} 项</span>
-        <el-button
-          text
+        <GlassButton
+          type="info"
+          class="btn-text"
           size="small"
           :loading="loading"
           @click="emit('refresh')"
         >
           刷新预览
-        </el-button>
+        </GlassButton>
       </div>
     </template>
 
@@ -74,9 +75,10 @@ function onZoom(delta: number) {
       正在生成预览…
     </div>
     <div v-else class="preview-grid">
-      <button
+      <GlassButton
         v-for="(item, index) in items"
         :key="item.path"
+        type="info"
         class="preview-tile"
         :title="item.label"
         @click="openAt(index)"
@@ -86,43 +88,52 @@ function onZoom(delta: number) {
           <span class="preview-page">{{ index + 1 }}</span>
         </div>
         <span class="preview-label">{{ item.label }}</span>
-      </button>
+      </GlassButton>
     </div>
-  </el-card>
+  </GlassCard>
 
-  <el-dialog
-    v-model="previewVisible"
-    fullscreen
-    :show-close="false"
-    class="preview-dialog"
-  >
+  <GlassDialog v-model="previewVisible" fullscreen :show-close="false">
     <template #header>
       <div class="dialog-head">
         <span>{{ items[activeIndex]?.label }}</span>
         <div class="dialog-tools">
-          <el-button
-            text
-            :icon="ZoomOut"
+          <GlassButton
+            type="info"
+            class="btn-text"
             :disabled="zoom <= 0.5"
             @click="onZoom(-0.25)"
-          />
+          >
+            <AppIcon name="ZoomOut" />
+          </GlassButton>
           <span class="muted-text">{{ Math.round(zoom * 100) }}%</span>
-          <el-button
-            text
-            :icon="ZoomIn"
+          <GlassButton
+            type="info"
+            class="btn-text"
             :disabled="zoom >= 4"
             @click="onZoom(0.25)"
-          />
-          <el-button text @click="step(-1)" :disabled="activeIndex === 0"
-            >上一页</el-button
           >
-          <el-button
-            text
+            <AppIcon name="ZoomIn" />
+          </GlassButton>
+          <GlassButton
+            type="info"
+            class="btn-text"
+            @click="step(-1)"
+            :disabled="activeIndex === 0"
+            >上一页</GlassButton
+          >
+          <GlassButton
+            type="info"
+            class="btn-text"
             @click="step(1)"
             :disabled="activeIndex === items.length - 1"
-            >下一页</el-button
+            >下一页</GlassButton
           >
-          <el-button text @click="previewVisible = false">关闭</el-button>
+          <GlassButton
+            type="info"
+            class="btn-text"
+            @click="previewVisible = false"
+            >关闭</GlassButton
+          >
         </div>
       </div>
     </template>
@@ -134,7 +145,7 @@ function onZoom(delta: number) {
         :style="{ transform: `scale(${zoom})` }"
       />
     </div>
-  </el-dialog>
+  </GlassDialog>
 </template>
 
 <style scoped>
@@ -168,20 +179,47 @@ function onZoom(delta: number) {
   max-height: 340px;
   overflow-y: auto;
 }
-.preview-tile {
+.preview-grid .gu-button.preview-tile {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
   gap: 4px;
+  width: 100%;
+  height: auto;
+  min-height: 0;
   padding: 8px;
   border: 1px solid var(--glass-edge);
   border-radius: var(--radius-md);
   background: var(--form-fill);
-  cursor: pointer;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--text);
   text-align: left;
+  white-space: normal;
+  cursor: pointer;
+  transform: none;
   transition: border-color 0.12s ease;
 }
-.preview-tile:hover {
+.preview-grid .gu-button.preview-tile::before,
+.preview-grid .gu-button.preview-tile::after {
+  display: none;
+}
+.preview-grid .gu-button.preview-tile :deep(.gu-button__content) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+.preview-grid .gu-button.preview-tile:hover:not(.is-disabled),
+.preview-grid .gu-button.preview-tile:active:not(.is-disabled) {
   border-color: var(--accent);
+  background: var(--form-fill);
+  box-shadow: none;
+  transform: none;
 }
 .preview-thumb {
   position: relative;

@@ -1,0 +1,289 @@
+/* ==========================================================================
+   @dhlx/glass-ui 视觉收敛：把组件表面 / 配色映射回 dhlr 液态玻璃设计系统。
+   基于 @dhlx/glass-ui 默认风格，本文件只做必要的组件级视觉对齐。
+   ========================================================================== */
+
+/* ===== 按钮 ===== */
+:root .gu-button {
+  border-radius: var(--radius-md);
+  font-weight: 500;
+}
+:root .gu-button::before,
+:root .gu-button::after {
+  display: none;
+}
+:root .gu-button.is-primary {
+  background: var(--button-primary-fill) padding-box;
+  border-color: rgba(0, 113, 227, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 2px 6px rgba(0, 113, 227, 0.18);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+:root .gu-button.is-primary:hover:not(.is-disabled),
+:root .gu-button.is-primary:active:not(.is-disabled) {
+  background: var(--button-primary-fill) padding-box;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 3px 9px rgba(0, 113, 227, 0.26);
+}
+:root .gu-button.is-info {
+  background: var(--control-fill) padding-box;
+  border-color: var(--border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+:root .gu-button.is-info:hover:not(.is-disabled),
+:root .gu-button.is-info:active:not(.is-disabled) {
+  background: var(--control-fill) padding-box;
+  border-color: var(--border-strong);
+}
+:root .gu-button.is-success,
+:root .gu-button.is-warning,
+:root .gu-button.is-danger {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+:root .gu-button.btn-text,
+:root .gu-button.btn-text:hover:not(.is-disabled),
+:root .gu-button.btn-text:active:not(.is-disabled) {
+  height: auto;
+  min-height: 0;
+  padding: 2px 6px;
+  color: var(--accent);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transform: none;
+}
+:root .gu-button.btn-text:hover:not(.is-disabled) {
+  background: var(--accent-soft);
+}
+
+/* ===== 分段控制 ===== */
+:root .gu-segmented {
+  background: var(--control-fill) padding-box;
+  border-color: var(--border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+:root .gu-segmented::before,
+:root .gu-segmented::after {
+  display: none;
+}
+:root .gu-segmented__item.is-active {
+  color: var(--accent);
+  background: var(--nav-active) padding-box;
+  box-shadow:
+    inset 0 0 0 1px var(--accent),
+    inset 0 1px 0 var(--glass-highlight);
+}
+
+/* ===== 开关 ===== */
+:root .gu-switch {
+  background: var(--switch-off-fill) padding-box;
+  border-color: var(--border-strong);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+:root .gu-switch::before,
+:root .gu-switch::after {
+  display: none;
+}
+:root .gu-switch.is-checked {
+  background: var(--switch-on-fill) padding-box;
+}
+:root .gu-switch__thumb {
+  background: var(--switch-thumb);
+  box-shadow:
+    0 2px 5px rgba(45, 75, 118, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+/* ===== 输入类 ===== */
+:root .gu-input,
+:root .gu-input-number,
+:root .gu-select__trigger {
+  color: var(--text);
+  background: var(--control-fill) padding-box;
+  border-color: transparent;
+  box-shadow:
+    inset 0 0 0 1px var(--border),
+    inset 0 1px 0 var(--glass-highlight);
+  border-radius: var(--radius-md);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+:root .gu-input::before,
+:root .gu-input::after,
+:root .gu-input-number::before,
+:root .gu-input-number::after,
+:root .gu-select__trigger::before,
+:root .gu-select__trigger::after {
+  display: none;
+}
+:root .gu-input:hover:not(.is-disabled),
+:root .gu-input-number:hover:not(.is-disabled),
+:root .gu-select__trigger:hover {
+  border-color: transparent;
+  box-shadow:
+    inset 0 0 0 1px var(--border-strong),
+    inset 0 1px 0 var(--glass-highlight);
+}
+:root .gu-input:focus-within,
+:root .gu-input-number:focus-within,
+:root .gu-select.is-open .gu-select__trigger,
+:root .gu-select__trigger:focus-visible {
+  border-color: transparent;
+  box-shadow:
+    inset 0 0 0 1px var(--accent),
+    0 0 0 3px rgba(0, 113, 227, 0.14);
+}
+:root .gu-input-group__prepend,
+:root .gu-input-group__append {
+  background: var(--description-label);
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+:root .gu-input-group__prepend::before,
+:root .gu-input-group__prepend::after,
+:root .gu-input-group__append::before,
+:root .gu-input-group__append::after {
+  display: none;
+}
+:root .gu-select__dropdown {
+  background:
+    var(--glass-fill) padding-box,
+    var(--core-edge) border-box;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    var(--glass-shadow);
+  backdrop-filter: saturate(160%) blur(20px);
+  -webkit-backdrop-filter: saturate(160%) blur(20px);
+}
+:root .gu-select__dropdown::before,
+:root .gu-select__dropdown::after {
+  display: none;
+}
+:root .gu-select__option {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+:root .gu-select__option.is-selected {
+  color: var(--accent);
+}
+
+/* ===== 标签 ===== */
+:root .gu-tag {
+  border-radius: var(--radius-xs);
+  font-weight: 500;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+:root .gu-tag::before,
+:root .gu-tag::after {
+  display: none;
+}
+
+/* ===== 提示条（浅色） ===== */
+:root .gu-alert {
+  --alert-fill: var(--control-fill);
+  --alert-text: var(--text);
+  color: var(--alert-text);
+  background: var(--alert-fill) padding-box;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 6px 18px rgba(91, 121, 168, 0.06);
+  backdrop-filter: saturate(150%) blur(14px);
+  -webkit-backdrop-filter: saturate(150%) blur(14px);
+}
+:root .gu-alert::before,
+:root .gu-alert::after {
+  display: none;
+}
+:root .gu-alert.is-info {
+  --alert-fill: linear-gradient(
+    135deg var(--in-oklab),
+    rgba(239, 248, 255, 0.68),
+    rgba(199, 226, 252, 0.44)
+  );
+  --alert-text: #245b8a;
+}
+:root .gu-alert.is-success {
+  --alert-fill: linear-gradient(
+    135deg var(--in-oklab),
+    rgba(241, 253, 245, 0.68),
+    rgba(197, 236, 211, 0.44)
+  );
+  --alert-text: #237344;
+}
+:root .gu-alert.is-warning {
+  --alert-fill: linear-gradient(
+    135deg var(--in-oklab),
+    rgba(255, 252, 244, 0.7),
+    rgba(248, 224, 179, 0.46)
+  );
+  --alert-text: #83510d;
+}
+:root .gu-alert.is-error {
+  --alert-fill: linear-gradient(
+    135deg var(--in-oklab),
+    rgba(255, 246, 245, 0.7),
+    rgba(247, 207, 202, 0.46)
+  );
+  --alert-text: #a4352d;
+}
+:root
+  .gu-alert
+  :is(.gu-alert__body, .gu-alert__title, .gu-alert__desc, .gu-alert__close) {
+  color: var(--alert-text);
+}
+:root[data-theme="dark"] .gu-alert.is-info {
+  --alert-fill: linear-gradient(
+    135deg var(--in-oklab),
+    rgba(35, 65, 91, 0.76),
+    rgba(36, 75, 108, 0.56)
+  );
+  --alert-text: #cce3ff;
+}
+:root[data-theme="dark"] .gu-alert.is-success {
+  --alert-fill: linear-gradient(
+    135deg var(--in-oklab),
+    rgba(34, 72, 58, 0.76),
+    rgba(39, 84, 63, 0.56)
+  );
+  --alert-text: #b9f4d0;
+}
+:root[data-theme="dark"] .gu-alert.is-warning {
+  --alert-fill: linear-gradient(
+    135deg var(--in-oklab),
+    rgba(83, 62, 34, 0.78),
+    rgba(102, 73, 37, 0.58)
+  );
+  --alert-text: #ffe0a3;
+}
+:root[data-theme="dark"] .gu-alert.is-error {
+  --alert-fill: linear-gradient(
+    135deg var(--in-oklab),
+    rgba(83, 48, 50, 0.78),
+    rgba(105, 53, 52, 0.58)
+  );
+  --alert-text: #ffc2bc;
+}
+
+/* ===== 表格空态 ===== */
+:root .gu-table__empty {
+  color: var(--muted);
+}

@@ -1,25 +1,7 @@
-import {
-  Document,
-  DocumentCopy,
-  Files,
-  Picture,
-  Collection,
-  Crop,
-  Setting,
-  Monitor,
-  AlarmClock,
-  Notebook,
-  MagicStick,
-  Printer,
-  Connection,
-  DocumentAdd,
-  EditPen,
-} from "@element-plus/icons-vue";
-
 export interface NavItem {
   path: string;
   label: string;
-  icon: unknown;
+  icon: string;
   /** 补充搜索词：用户可能用这些词找它 */
   keywords: string[];
   desc?: string;
@@ -39,31 +21,31 @@ export const navSections: NavSection[] = [
       {
         path: "/pdf/to-image",
         label: "PDF 转图片",
-        icon: Document,
+        icon: "Document",
         keywords: ["pdf", "图片", "png", "渲染", "网格"],
       },
       {
         path: "/pdf/merge",
         label: "PDF 合并",
-        icon: DocumentCopy,
+        icon: "DocumentCopy",
         keywords: ["pdf", "合并", "拼接", "merge"],
       },
       {
         path: "/pdf/split",
         label: "PDF 拆分",
-        icon: Files,
+        icon: "Files",
         keywords: ["pdf", "拆分", "分割", "split"],
       },
       {
         path: "/pdf/compose",
         label: "PDF 页面编辑",
-        icon: DocumentAdd,
+        icon: "DocumentAdd",
         keywords: ["pdf", "页面", "插入", "删除", "重排", "编辑"],
       },
       {
         path: "/pdf/print",
         label: "PDF 打印",
-        icon: Printer,
+        icon: "Printer",
         keywords: ["pdf", "打印", "print", "选页"],
       },
     ],
@@ -75,25 +57,25 @@ export const navSections: NavSection[] = [
       {
         path: "/image/to-pdf",
         label: "图片转 PDF",
-        icon: Picture,
+        icon: "Picture",
         keywords: ["图片", "pdf", "合并", "image"],
       },
       {
         path: "/image/merge",
         label: "图片合并",
-        icon: Collection,
+        icon: "Collection",
         keywords: ["图片", "合并", "长图", "拼接"],
       },
       {
         path: "/image/crop",
         label: "图片裁剪",
-        icon: Crop,
+        icon: "Crop",
         keywords: ["图片", "裁剪", "裁切", "crop"],
       },
       {
         path: "/image/crop2",
         label: "图片剪裁二",
-        icon: Crop,
+        icon: "Crop",
         keywords: ["图片", "裁剪", "拖拽", "选区"],
       },
     ],
@@ -105,25 +87,25 @@ export const navSections: NavSection[] = [
       {
         path: "/word/to-pdf",
         label: "Word 转 PDF",
-        icon: Document,
+        icon: "Document",
         keywords: ["word", "docx", "pdf", "批量", "目录"],
       },
       {
         path: "/md/to-docx",
         label: "MD 转 Word",
-        icon: EditPen,
+        icon: "EditPen",
         keywords: ["markdown", "md", "word", "docx"],
       },
       {
         path: "/md/to-pdf",
         label: "MD 转 PDF",
-        icon: EditPen,
+        icon: "EditPen",
         keywords: ["markdown", "md", "pdf"],
       },
       {
         path: "/md/word-editor",
         label: "Word 与 MD 互转",
-        icon: EditPen,
+        icon: "EditPen",
         keywords: ["markdown", "md", "word", "docx", "编辑", "双向"],
       },
     ],
@@ -135,25 +117,25 @@ export const navSections: NavSection[] = [
       {
         path: "/system",
         label: "环境配置",
-        icon: Setting,
+        icon: "Setting",
         keywords: ["设置", "环境", "pandoc", "浏览器", "配置"],
       },
       {
         path: "/system/process",
         label: "进程管理",
-        icon: Monitor,
+        icon: "Monitor",
         keywords: ["进程", "端口", "结束", "kill"],
       },
       {
         path: "/system/schedule",
         label: "作息时间表",
-        icon: AlarmClock,
+        icon: "AlarmClock",
         keywords: ["提醒", "作息", "定时"],
       },
       {
         path: "/system/network-split",
         label: "网络分流",
-        icon: Connection,
+        icon: "Connection",
         keywords: ["网络", "路由", "分流", "网卡"],
       },
     ],
@@ -165,13 +147,13 @@ export const navSections: NavSection[] = [
       {
         path: "/leave",
         label: "请假登记",
-        icon: Notebook,
+        icon: "Notebook",
         keywords: ["请假", "假期", "额度"],
       },
       {
         path: "/demo/dialog",
         label: "弹框示例",
-        icon: MagicStick,
+        icon: "MagicStick",
         keywords: ["示例", "弹框", "dialog"],
       },
     ],

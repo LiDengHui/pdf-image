@@ -1,6 +1,6 @@
 import { computed, ref, type ComputedRef, type Ref } from "vue";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
-import { ElMessage } from "element-plus";
+import { toast } from "../utils/feedback";
 import type { PageSizeInfo, PanelPage } from "../types/pageList";
 import {
   THUMB_WIDTH,
@@ -129,7 +129,7 @@ export function useComposeDocs(): ComposeDocs {
       thumbs.value = cleared;
       void loadVisibleThumbs(index, next[index].pages.slice(0, 8));
     } catch (error) {
-      ElMessage.error(String(error));
+      toast.error(String(error));
     } finally {
       busy.value = false;
     }
@@ -159,7 +159,7 @@ export function useComposeDocs(): ComposeDocs {
       };
       docs.value = next;
     } catch (error) {
-      ElMessage.error(String(error));
+      toast.error(String(error));
     } finally {
       busy.value = false;
     }

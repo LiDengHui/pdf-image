@@ -50,7 +50,7 @@ test("图片剪裁二：默认正方形，粘贴图片后自动填入输出路�
   await setState(page, { clipboardPaths: ["/tmp/shot.png"] });
 
   await expect(
-    page.locator(".el-radio-button.is-active", { hasText: "正方形" }),
+    page.locator(".gu-segmented__item.is-active", { hasText: "正方形" }),
   ).toBeVisible();
 
   await page.keyboard.press("Control+v");
@@ -86,7 +86,7 @@ test("图片裁剪：开启正方形开关后宽高联动", async ({ page }) => 
   const w = page.getByRole("textbox", { name: "w", exact: true });
   const h = page.getByRole("textbox", { name: "h", exact: true });
   await w.fill("320");
-  await page.locator(".el-switch").click();
+  await page.locator(".gu-switch").click();
 
   await expect(h).toHaveValue("320");
   await h.fill("200");

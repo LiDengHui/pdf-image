@@ -25,6 +25,11 @@ const cropY = useSessionState("imgCrop.y", "0");
 const cropW = useSessionState("imgCrop.w", "100");
 const cropH = useSessionState("imgCrop.h", "100");
 const cropSquare = useSessionState<boolean>("imgCrop.square", false);
+const cropTypeOptions = [
+  { label: "矩形", value: "rect" },
+  { label: "圆形", value: "circle" },
+  { label: "椭圆", value: "ellipse" },
+];
 
 watch(cropW, (value) => {
   if (cropSquare.value) cropH.value = value;
@@ -98,79 +103,84 @@ async function runCrop() {
       @drop="onCropDrop"
     />
 
-    <el-card shadow="never" class="form-card">
+    <GlassCard shadow="never" class="form-card">
       <template #header>文件</template>
       <div class="form-row-btns">
-        <el-button @click="onPickCropFiles">添加图片</el-button>
-        <el-button @click="cropInputs = []">清空</el-button>
+        <GlassButton type="info" @click="onPickCropFiles">添加图片</GlassButton>
+        <GlassButton type="info" @click="cropInputs = []">清空</GlassButton>
       </div>
       <SortableFileList v-model="cropInputs" />
-      <el-form label-width="80px" style="margin-top: var(--space-3)">
-        <el-form-item label="输出图片">
-          <el-input
+      <GlassForm label-width="80px" style="margin-top: var(--space-3)">
+        <GlassFormItem label="输出图片">
+          <GlassInput
             v-model="cropOutput"
             placeholder="仅单文件时生效；多文件各自生成 <原名>_cropped.png"
             clearable
           />
-          <el-button
+          <GlassButton
+            type="info"
             :disabled="running"
             style="margin-left: var(--space-2)"
             @click="onPickCropSave"
           >
             保存为
-          </el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+          </GlassButton>
+        </GlassFormItem>
+      </GlassForm>
+    </GlassCard>
 
-    <el-card shadow="never" class="form-card">
+    <GlassCard shadow="never" class="form-card">
       <template #header>参数设置</template>
-      <el-form label-width="70px">
-        <el-form-item label="裁剪形状">
-          <el-radio-group v-model="cropType">
-            <el-radio-button value="rect">矩形</el-radio-button>
-            <el-radio-button value="circle">圆形</el-radio-button>
-            <el-radio-button value="ellipse">椭圆</el-radio-button>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item label="正方形">
-          <el-switch v-model="cropSquare" active-text="w = h（1:1）" />
-        </el-form-item>
-      </el-form>
-      <el-form inline label-width="auto">
-        <el-form-item label="x">
-          <el-input v-model="cropX" style="width: 90px" />
-        </el-form-item>
-        <el-form-item label="y">
-          <el-input v-model="cropY" style="width: 90px" />
-        </el-form-item>
-        <el-form-item label="w">
-          <el-input v-model="cropW" style="width: 90px" />
-        </el-form-item>
-        <el-form-item label="h">
-          <el-input v-model="cropH" style="width: 90px" />
-        </el-form-item>
-      </el-form>
-    </el-card>
+      <GlassForm label-width="70px">
+        <GlassFormItem label="裁剪形状">
+          <GlassSegmented v-model="cropType" :options="cropTypeOptions" />
+        </GlassFormItem>
+        <GlassFormItem label="正方形">
+          <GlassSwitch v-model="cropSquare" />
+          <span class="muted-text" style="margin-left: var(--space-2)"
+            >w = h（1:1）</span
+          >
+        </GlassFormItem>
+      </GlassForm>
+      <div class="form-inline">
+        <label class="form-item">
+          <span class="form-label">x</span>
+          <GlassInput v-model="cropX" style="width: 90px" />
+        </label>
+        <label class="form-item">
+          <span class="form-label">y</span>
+          <GlassInput v-model="cropY" style="width: 90px" />
+        </label>
+        <label class="form-item">
+          <span class="form-label">w</span>
+          <GlassInput v-model="cropW" style="width: 90px" />
+        </label>
+        <label class="form-item">
+          <span class="form-label">h</span>
+          <GlassInput v-model="cropH" style="width: 90px" />
+        </label>
+      </div>
+    </GlassCard>
 
     <div class="action-bar">
       <div class="muted-text">同一组裁剪参数将应用到列表中的每张图片。</div>
       <div class="form-row-btns">
-        <el-button
+        <GlassButton
+          type="info"
           :disabled="cropInputs.length === 0"
           :loading="previewLoading"
           @click="previewCrop"
         >
           预览结果
-        </el-button>
-        <el-button
+        </GlassButton>
+        <GlassButton
           type="primary"
           :loading="running"
           :disabled="cropInputs.length === 0"
           @click="runCrop"
         >
           {{ running ? "执行中..." : "开始执行" }}
-        </el-button>
+        </GlassButton>
       </div>
     </div>
 

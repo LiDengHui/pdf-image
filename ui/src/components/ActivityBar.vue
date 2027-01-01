@@ -1,15 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import AppIcon from "./AppIcon.vue";
+import { toast } from "../utils/feedback";
+import { confirmAction } from "../utils/confirm";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import {
-  CircleCheck,
-  CircleClose,
-  Clock,
-  FolderOpened,
-  Loading,
-  Remove,
-} from "@element-plus/icons-vue";
 import {
   activeTask,
   cancelTask,
@@ -57,10 +51,10 @@ const finished = computed(() =>
 );
 
 const statusIcon = (task: Task) => {
-  if (task.status === "success") return CircleCheck;
-  if (task.status === "error") return CircleClose;
-  if (task.status === "queued") return Clock;
-  return Loading;
+  if (task.status === "success") return "CircleCheck";
+  if (task.status === "error") return "CircleClose";
+  if (task.status === "queued") return "Clock";
+  return "Loading";
 };
 
 const statusClass = (task: Task) => `task-${task.status}`;
@@ -79,24 +73,19 @@ async function reveal(path: string) {
   try {
     await revealItemInDir(path);
   } catch (error: any) {
-    ElMessage.error(`打开输出位置失败：${error?.message || error}`);
+    toast.error(`打开输出位置失败：${error?.message || error}`);
   }
 }
 
 async function clearFinished() {
-  try {
-    await ElMessageBox.confirm(
-      "清空已结束的任务记录？运行中的任务不受影响。",
-      "清空记录",
-      {
-        confirmButtonText: "清空",
-        cancelButtonText: "取消",
-        type: "info",
-      },
-    );
-  } catch {
-    return;
-  }
+  const ok = await confirmAction({
+    title: "清空记录",
+    content: "清空已结束的任务记录？运行中的任务不受影响。",
+    confirmText: "清空",
+    cancelText: "取消",
+    type: "info",
+  });
+  if (!ok) return;
   const ids = finished.value.map((task) => task.id);
   ids.forEach((id) => removeTask(id));
 }
@@ -104,39 +93,45 @@ async function clearFinished() {
 
 <template>
   <div class="activity-bar" :class="[tone, { open }]">
-    <button class="activity-summary" type="button" @click="open = !open">
-      <el-icon class="activity-icon" :class="{ spin: tone === 'running' }">
-        <Loading v-if="tone === 'running'" />
-        <CircleCheck v-else-if="tone === 'success'" />
-        <CircleClose v-else-if="tone === 'error'" />
-        <Clock v-else />
-      </el-icon>
-      <span class="activity-text">{{ summary }}</span>
-      <span v-if="percent !== null" class="activity-percent"
-        >{{ percent }}%</span
-      >
-      <span v-else-if="runningCount > 0" class="activity-percent">…</span>
-      <span
+    <div class="activity-head">
+      <GlassButton type="info" class="activity-summary" @click="open = !open">
+        <AppIcon
+          class="activity-icon"
+          :name="
+            tone === 'running'
+              ? 'Loading'
+              : tone === 'success'
+                ? 'CircleCheck'
+                : tone === 'error'
+                  ? 'CircleClose'
+                  : 'Clock'
+          "
+          :spin="tone === 'running'"
+        />
+        <span class="activity-text">{{ summary }}</span>
+        <span v-if="percent !== null" class="activity-percent"
+          >{{ percent }}%</span
+        >
+        <span v-else-if="runningCount > 0" class="activity-percent">…</span>
+        <span class="activity-toggle">{{ open ? "收起" : "详情" }}</span>
+      </GlassButton>
+      <GlassButton
         v-if="current"
+        type="info"
+        size="small"
         class="activity-stop"
-        role="button"
-        tabindex="0"
         title="取消当前任务"
         @click.stop="stopCurrent"
-        @keydown.enter.stop.prevent="stopCurrent"
       >
         取消
-      </span>
-      <span class="activity-toggle">{{ open ? "收起" : "详情" }}</span>
-    </button>
+      </GlassButton>
+    </div>
 
-    <el-progress
+    <GlassProgress
       v-if="tone === 'running'"
       class="activity-progress"
       :percentage="percent ?? 100"
-      :indeterminate="percent === null"
       :show-text="false"
-      :status="tone === 'error' ? 'exception' : undefined"
     />
 
     <transition name="activity-slide">
@@ -144,8 +139,12 @@ async function clearFinished() {
         <div v-if="finished.length" class="task-list">
           <div class="task-list-head">
             <span class="task-list-title">任务记录</span>
-            <el-button text size="small" @click="clearFinished"
-              >清空已完成</el-button
+            <GlassButton
+              type="info"
+              class="btn-text"
+              size="small"
+              @click="clearFinished"
+              >清空已完成</GlassButton
             >
           </div>
           <div
@@ -154,9 +153,11 @@ async function clearFinished() {
             class="task-row"
             :class="statusClass(task)"
           >
-            <el-icon class="task-icon"
-              ><component :is="statusIcon(task)"
-            /></el-icon>
+            <AppIcon
+              class="task-icon"
+              :name="statusIcon(task)"
+              :spin="task.status === 'running'"
+            />
             <div class="task-body">
               <div class="task-title">{{ task.kind }}</div>
               <div v-if="task.error" class="task-error">{{ task.error }}</div>
@@ -169,21 +170,25 @@ async function clearFinished() {
               </div>
             </div>
             <div class="task-actions">
-              <el-button
+              <GlassButton
                 v-if="task.output && task.status === 'success'"
-                text
+                type="info"
+                class="btn-text"
                 size="small"
-                :icon="FolderOpened"
                 @click.stop="reveal(task.output)"
               >
+                <AppIcon name="FolderOpened" />
                 显示
-              </el-button>
-              <el-button
-                text
+              </GlassButton>
+              <GlassButton
+                type="info"
+                class="btn-text"
                 size="small"
-                :icon="Remove"
+                aria-label="移除记录"
                 @click.stop="removeTask(task.id)"
-              />
+              >
+                <AppIcon name="Remove" />
+              </GlassButton>
             </div>
           </div>
         </div>
@@ -215,18 +220,52 @@ async function clearFinished() {
     var(--glass-shadow);
   overflow: hidden;
 }
-.activity-summary {
+.activity-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
+}
+.activity-bar .gu-button.activity-summary {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
   padding: 12px 16px;
   border: none;
+  border-radius: 0;
   background: transparent;
-  cursor: pointer;
-  font-size: 12.5px;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   color: var(--text);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.5;
   text-align: left;
+  cursor: pointer;
+  transform: none;
+  transition: none;
+}
+.activity-bar .gu-button.activity-summary::before,
+.activity-bar .gu-button.activity-summary::after {
+  display: none;
+}
+.activity-bar .gu-button.activity-summary :deep(.gu-button__content) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.activity-bar .gu-button.activity-summary:hover:not(.is-disabled),
+.activity-bar .gu-button.activity-summary:active:not(.is-disabled) {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  transform: none;
 }
 .activity-icon {
   font-size: 15px;
@@ -253,13 +292,30 @@ async function clearFinished() {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.activity-stop {
+.activity-bar .gu-button.activity-stop {
+  flex-shrink: 0;
+  height: auto;
+  min-height: 0;
+  margin-right: 8px;
+  padding: 4px 8px;
   color: var(--danger);
   font-size: 12px;
-  padding: 4px 8px;
+  font-weight: 500;
+  border: none;
   border-radius: var(--radius-pill);
   background: var(--danger-soft);
-  flex-shrink: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transform: none;
+}
+.activity-bar .gu-button.activity-stop:hover:not(.is-disabled),
+.activity-bar .gu-button.activity-stop:active:not(.is-disabled) {
+  color: var(--danger);
+  border: none;
+  background: var(--danger-soft);
+  box-shadow: none;
+  transform: none;
 }
 .activity-toggle {
   color: var(--accent);

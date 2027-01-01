@@ -1,6 +1,6 @@
 import { computed, ref, type ComputedRef, type Ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
-import { ElMessage } from "element-plus";
+import { toast } from "../utils/feedback";
 import type { PanelPage } from "../types/pageList";
 import { PREVIEW_MAX_WIDTH, type RenderedPageDto } from "../types/compose";
 import type { ComposeDocs } from "./useComposeDocs";
@@ -64,7 +64,7 @@ export function useComposePreview(core: ComposeDocs): ComposePreview {
       .then((rendered) => {
         previewSrc.value = core.asset(rendered.path);
       })
-      .catch((error) => ElMessage.error(String(error)))
+      .catch((error) => toast.error(String(error)))
       .finally(() => {
         previewLoading.value = false;
       });
