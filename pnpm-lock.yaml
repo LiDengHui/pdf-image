@@ -24,8 +24,8 @@ importers:
   ui:
     dependencies:
       '@dhlx/glass-ui':
-        specifier: 0.4.0
-        version: 0.4.0(@vueuse/core@15.1.0(vue@3.6.0-rc.21(typescript@6.0.3)))(vue@3.6.0-rc.21(typescript@6.0.3))
+        specifier: 0.5.0
+        version: 0.5.0(@vueuse/core@15.1.0(vue@3.6.0-rc.21(typescript@6.0.3)))(vue@3.6.0-rc.21(typescript@6.0.3))
       '@tauri-apps/plugin-dialog':
         specifier: ^2.7.1
         version: 2.8.3
@@ -134,8 +134,8 @@ packages:
   '@blazediff/core@1.10.0':
     resolution: {integrity: sha512-AOQff0zgR7cGsZL+4E7hVkmujoPUpm0J9xzWGWZj5wCjd3gmxESXAPfKyuzs93VdpQNFhHlBhfOjrcZ+XTERtQ==}
 
-  '@dhlx/glass-ui@0.4.0':
-    resolution: {integrity: sha512-i/zPB+SSWb7R1WgIknSXdYktKjctJ/vpezKkR+Ykr07OTGHK37nPWFTbkdWHnq9yQntk3Wm6so397cD9eWGnYg==}
+  '@dhlx/glass-ui@0.5.0':
+    resolution: {integrity: sha512-CS/Yqi9cvQpExY/9u/T8g1isqoNz+KmO/b9NMbH9fbJSpcwz9WMMNsr+YtdC9EQ+1zA2HPxZJY1W3FGycVhzUQ==}
     engines: {node: '>=18'}
     peerDependencies:
       '@vueuse/core': ^15.1.0
@@ -1583,7 +1583,7 @@ snapshots:
 
   '@blazediff/core@1.10.0': {}
 
-  '@dhlx/glass-ui@0.4.0(@vueuse/core@15.1.0(vue@3.6.0-rc.21(typescript@6.0.3)))(vue@3.6.0-rc.21(typescript@6.0.3))':
+  '@dhlx/glass-ui@0.5.0(@vueuse/core@15.1.0(vue@3.6.0-rc.21(typescript@6.0.3)))(vue@3.6.0-rc.21(typescript@6.0.3))':
     dependencies:
       '@vueuse/core': 15.1.0(vue@3.6.0-rc.21(typescript@6.0.3))
       vue: 3.6.0-rc.21(typescript@6.0.3)
