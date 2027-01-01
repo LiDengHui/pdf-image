@@ -1,6 +1,6 @@
 ---
 name: dhlr-cli
-description: Use when running, scripting, or documenting the dhlr command-line tool in this project - PDF/image conversion (p2i, i2p), PDF merge/split, image merge/crop, Word/Markdown conversion (word2pdf, md2docx, md2pdf), NDJSON output for GUI integration, or installing the command into PATH (add-path, remove-path).
+description: Use when running, scripting, or documenting the dhlr command-line tool in this project - PDF/image conversion (p2i, i2p), PDF merge/split/layout/print, image merge/crop, Word/Markdown conversion (word2pdf, md2docx, md2pdf), NDJSON output for GUI integration, or installing the command into PATH (add-path, remove-path).
 ---
 
 # DHLR CLI
@@ -23,6 +23,8 @@ dhlr [--json] <command> [options]
 | `i2p`         | 图片合并为 PDF                 |
 | `pdf-merge`   | 合并多个 PDF                   |
 | `pdf-split`   | 拆分 PDF                       |
+| `pdf-layout`  | 按规则重排打印用 PDF           |
+| `pdf-print`   | 按规则排版并发送打印           |
 | `img-merge`   | 合并图片                       |
 | `img-crop`    | 裁剪图片（矩形/圆形/椭圆）     |
 | `word2pdf`    | Word (.docx) 转 PDF            |
@@ -62,6 +64,22 @@ dhlr pdf-split <input.pdf> -o <output-dir> [--pages 1,3,5]
 
 - `pdf-split` 的 `--pages` 是拆分点页码列表（逗号分隔）；省略时逐页拆分。
 - 两个命令的 `--output` 都是必填。
+
+### pdf-layout / pdf-print
+
+```bash
+dhlr pdf-layout <input.pdf> -o <print.pdf> [--pages 1-3,5] \
+  [--rule "4:landscape,a4"]... [--rules-file rules.json]
+dhlr pdf-print <input.pdf> [--pages 1-3,5] [--rule "2:portrait,a4"]... \
+  [--rules-file rules.json] [--printer <name>] [--copies N]
+```
+
+- `pdf-layout` 生成打印用 PDF；`pdf-print` 先生成临时 PDF 再交给系统打印（Unix `lp`；Windows SumatraPDF/Adobe/PowerShell）。
+- `--pages` 选择源页（默认 `all`），按源文档顺序输出；规则里的页码也指源页码。
+- `--rule` 格式 `页码范围:选项`，选项用逗号分隔：`auto|portrait|landscape`（也可写 `自动|竖版|横版`）、`auto|a4|a3|letter`、`fit|shrink|actual|percent=N`、`margin=N`（mm）、`rotate=auto|0|90|180|270`。后面的规则覆盖前面的规则。
+- `--rules-file` 读取 JSON：`{ "pages": "all", "rules": [{ "pages": "1-4", "orientation": "landscape", "paper": "a4", "scale": "fit", "margin_mm": 0 }], "default": {} }`；CLI 的 `--rule` 追加在文件规则之后。
+- 每张输出页有独立 MediaBox，可在同一份 PDF 里横竖版穿插；内容以矢量矩阵变换保留文字与图形，`/Rotate` 归零，页面注解会被丢弃。
+- `--json` 的结果行：`pdf-layout` 带 `output`、`source_pages`、`pages`；`pdf-print` 带 `printed_pages`、`source_pages`、`printer`、`silent`。
 
 ### img-merge / img-crop
 

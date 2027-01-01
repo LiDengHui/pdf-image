@@ -55,7 +55,7 @@ fn run_split(input: PathBuf, output: PathBuf, pages: Option<String>) -> Result<(
     let input = validate_pdf_input(input.as_path())?;
     ensure_output_dir(&output)?;
 
-    let mut source = LoDocument::load(&input)?;
+    let mut source = crate::pdf_load::load_pdf_document(&input)?;
     let page_count = source.get_pages().len() as u32;
     if page_count == 0 {
         return Err(AppError::EmptyDocument);
@@ -179,7 +179,7 @@ fn merge_pdfs(inputs: &[PathBuf]) -> Result<LoDocument> {
     let mut first_info_object: Option<Object> = None;
 
     for path in inputs {
-        let mut document = LoDocument::load(path)?;
+        let mut document = crate::pdf_load::load_pdf_document(path)?;
         document.renumber_objects_with(max_id);
         max_id = document.max_id + 1;
 

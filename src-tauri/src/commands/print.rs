@@ -119,24 +119,24 @@ pub(crate) async fn pdf_print(
     let input = PathBuf::from(payload.input);
     let printer = payload.printer.filter(|value| !value.trim().is_empty());
     let copies = payload.copies.unwrap_or(1).max(1);
+    let spec = dhlr_core::print_layout::PrintSpec {
+        pages: payload.pages,
+        rules: payload.rules,
+        default: payload.default_rule.unwrap_or_default(),
+    };
     let cache_root = print_cache_dir(&app, &input)?;
 
     tauri::async_runtime::spawn_blocking(move || {
-        let page_count = dhlr_core::render::page_count(&input).map_err(|e| e.to_string())?;
-        let pages = dhlr_core::print::parse_page_ranges(&payload.pages, page_count)
-            .map_err(|e| e.to_string())?;
-        if pages.is_empty() {
-            return Err("请至少选择一页".to_string());
-        }
-
         let job = cache_root.join("print-job.pdf");
-        dhlr_core::print::extract_pages(&input, &pages, &job).map_err(|e| e.to_string())?;
+        let summary =
+            dhlr_core::print_layout::compile_print_document(&input, &spec, &job)
+                .map_err(|e| e.to_string())?;
 
         let plan = dhlr_core::print::print_plan(&job, printer.as_deref(), copies);
         dhlr_core::print::run_print(&plan).map_err(|e| e.to_string())?;
 
         Ok(PrintResultDto {
-            printed_pages: pages.len(),
+            printed_pages: summary.output_pages,
             printer: printer.clone(),
             silent: plan.silent,
             hint: if plan.silent {

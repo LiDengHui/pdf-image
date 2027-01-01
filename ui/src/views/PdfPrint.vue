@@ -1,11 +1,6 @@
 <script setup lang="ts">
-import {
-  Printer,
-  RefreshLeft,
-  RefreshRight,
-  ZoomIn,
-  ZoomOut,
-} from "@element-plus/icons-vue";
+import { computed } from "vue";
+import AppIcon from "../components/AppIcon.vue";
 import FileDropZone from "../components/FileDropZone.vue";
 import PageThumb from "../components/PageThumb.vue";
 import { usePdfPrint } from "../composables/usePdfPrint";
@@ -14,6 +9,7 @@ const {
   applyPageText,
   aspectOf,
   cellWidth,
+  clearOrientationRules,
   clearSelection,
   COLUMNS,
   containerWidth,
@@ -27,11 +23,15 @@ const {
   input,
   lastResult,
   loadingDoc,
+  margin,
   onDrop,
   onScroll,
   openFile,
+  orientationRules,
+  pageBadge,
   pageCount,
   pageText,
+  paper,
   pickFile,
   previewBox,
   previewLoading,
@@ -42,7 +42,9 @@ const {
   printers,
   printing,
   printSelected,
+  removeOrientationRule,
   rowHeight,
+  scale,
   scrollTop,
   selectAll,
   selected,
@@ -50,6 +52,7 @@ const {
   selectedText,
   selecting,
   selectParity,
+  setSelectedOrientation,
   sizes,
   thumbs,
   thumbInFlight,
@@ -61,6 +64,21 @@ const {
   visibleStart,
   zoom,
 } = usePdfPrint();
+
+const printerOptions = computed(() =>
+  printers.value.map((item) => ({ label: item, value: item })),
+);
+const paperOptions = [
+  { label: "保持原纸张", value: "auto" },
+  { label: "A4", value: "a4" },
+  { label: "A3", value: "a3" },
+  { label: "Letter", value: "letter" },
+];
+const scaleOptions = [
+  { label: "适应纸张", value: "fit" },
+  { label: "仅缩小", value: "shrink" },
+  { label: "实际大小", value: "actual" },
+];
 </script>
 <template>
   <div class="print-page">
@@ -72,49 +90,66 @@ const {
       @drop="onDrop"
     />
 
-    <el-card shadow="never" class="form-card">
+    <GlassCard shadow="never" class="form-card">
       <template #header>文件与打印设置</template>
       <div class="toolbar">
-        <el-button @click="pickFile">选择 PDF</el-button>
+        <GlassButton type="info" @click="pickFile">选择 PDF</GlassButton>
         <span class="file-name" :title="input">{{
           input || "尚未选择文件"
         }}</span>
-        <el-button :disabled="!input" @click="openFile(input)"
-          >重新载入</el-button
+        <GlassButton type="info" :disabled="!input" @click="openFile(input)"
+          >重新载入</GlassButton
         >
       </div>
-      <el-form inline label-width="auto" style="margin-top: var(--space-2)">
-        <el-form-item label="打印机">
-          <el-select
+      <div class="form-inline" style="margin-top: var(--space-2)">
+        <div class="form-item">
+          <span class="form-label">打印机</span>
+          <GlassSelect
             v-model="printer"
+            :options="printerOptions"
             clearable
             placeholder="系统默认打印机"
             style="width: 220px"
-          >
-            <el-option
-              v-for="item in printers"
-              :key="item"
-              :label="item"
-              :value="item"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="份数">
-          <el-input v-model="copies" style="width: 90px" />
-        </el-form-item>
-        <el-form-item label="页码">
-          <el-input
+          />
+        </div>
+        <div class="form-item">
+          <span class="form-label">份数</span>
+          <GlassInput v-model="copies" style="width: 90px" />
+        </div>
+        <div class="form-item">
+          <span class="form-label">页码</span>
+          <GlassInput
             v-model="pageText"
             placeholder="例如 1-3,5"
             style="width: 200px"
             @blur="applyPageText"
             @keyup.enter="applyPageText"
           />
-        </el-form-item>
-      </el-form>
-    </el-card>
+        </div>
+        <div class="form-item">
+          <span class="form-label">纸张</span>
+          <GlassSelect
+            v-model="paper"
+            :options="paperOptions"
+            style="width: 130px"
+          />
+        </div>
+        <div class="form-item">
+          <span class="form-label">缩放</span>
+          <GlassSelect
+            v-model="scale"
+            :options="scaleOptions"
+            style="width: 130px"
+          />
+        </div>
+        <div class="form-item">
+          <span class="form-label">边距(mm)</span>
+          <GlassInput v-model="margin" style="width: 90px" />
+        </div>
+      </div>
+    </GlassCard>
 
-    <el-card v-if="pageCount" shadow="never" class="form-card">
+    <GlassCard v-if="pageCount" shadow="never" class="form-card">
       <div class="print-workspace-wrap">
         <div class="workspace">
           <div class="list-pane">
@@ -123,17 +158,69 @@ const {
                 共 {{ pageCount }} 页，已选 {{ selectedCount }} 页
               </span>
               <div class="list-actions">
-                <el-button text size="small" @click="selectAll">全选</el-button>
-                <el-button text size="small" @click="selectParity(true)"
-                  >奇数页</el-button
+                <GlassButton
+                  type="info"
+                  class="btn-text"
+                  size="small"
+                  @click="selectAll"
+                  >全选</GlassButton
                 >
-                <el-button text size="small" @click="selectParity(false)"
-                  >偶数页</el-button
+                <GlassButton
+                  type="info"
+                  class="btn-text"
+                  size="small"
+                  @click="selectParity(true)"
+                  >奇数页</GlassButton
                 >
-                <el-button text size="small" @click="clearSelection"
-                  >清空</el-button
+                <GlassButton
+                  type="info"
+                  class="btn-text"
+                  size="small"
+                  @click="selectParity(false)"
+                  >偶数页</GlassButton
+                >
+                <GlassButton
+                  type="info"
+                  class="btn-text"
+                  size="small"
+                  @click="clearSelection"
+                  >清空</GlassButton
+                >
+                <GlassButton
+                  type="info"
+                  class="btn-text"
+                  size="small"
+                  :disabled="selectedCount === 0"
+                  @click="setSelectedOrientation('portrait')"
+                  >选中页竖版</GlassButton
+                >
+                <GlassButton
+                  type="info"
+                  class="btn-text"
+                  size="small"
+                  :disabled="selectedCount === 0"
+                  @click="setSelectedOrientation('landscape')"
+                  >选中页横版</GlassButton
                 >
               </div>
+            </div>
+            <div v-if="orientationRules.length" class="rule-chips">
+              <GlassTag
+                v-for="(rule, index) in orientationRules"
+                :key="`${rule.pages}-${rule.orientation}-${index}`"
+                closable
+                @close="removeOrientationRule(index)"
+              >
+                {{ rule.pages }} ·
+                {{ rule.orientation === "landscape" ? "横版" : "竖版" }}
+              </GlassTag>
+              <GlassButton
+                type="info"
+                class="btn-text"
+                size="small"
+                @click="clearOrientationRules"
+                >清除规则</GlassButton
+              >
             </div>
             <div ref="gridBox" class="thumb-grid" @scroll="onScroll">
               <div :style="{ height: `${gridHeight}px`, position: 'relative' }">
@@ -154,6 +241,7 @@ const {
                     :aspect="aspectOf(page)"
                     :src="thumbs.get(page) || ''"
                     :loading="thumbInFlight.has(page)"
+                    :badge="pageBadge(page)"
                     @toggle="togglePage"
                     @preview="ensurePreview"
                   />
@@ -165,44 +253,52 @@ const {
           <div class="preview-pane">
             <div class="preview-head">
               <div class="preview-nav">
-                <el-button
-                  text
-                  :icon="RefreshLeft"
+                <GlassButton
+                  type="info"
+                  class="btn-text"
                   :disabled="previewPage <= 1"
                   @click="goPreview(-1)"
-                />
+                >
+                  <AppIcon name="RefreshLeft" />
+                </GlassButton>
                 <span class="preview-title"
                   >第 {{ previewPage }} / {{ pageCount }} 页</span
                 >
-                <el-button
-                  text
-                  :icon="RefreshRight"
+                <GlassButton
+                  type="info"
+                  class="btn-text"
                   :disabled="previewPage >= pageCount"
                   @click="goPreview(1)"
-                />
+                >
+                  <AppIcon name="RefreshRight" />
+                </GlassButton>
               </div>
               <div class="preview-nav">
-                <el-button
-                  text
-                  :icon="ZoomOut"
+                <GlassButton
+                  type="info"
+                  class="btn-text"
                   :disabled="previewZoom <= 1"
                   @click="zoom(-0.25)"
-                />
+                >
+                  <AppIcon name="ZoomOut" />
+                </GlassButton>
                 <span class="muted-text"
                   >{{ Math.round(previewZoom * 100) }}%</span
                 >
-                <el-button
-                  text
-                  :icon="ZoomIn"
+                <GlassButton
+                  type="info"
+                  class="btn-text"
                   :disabled="previewZoom >= 3"
                   @click="zoom(0.25)"
-                />
+                >
+                  <AppIcon name="ZoomIn" />
+                </GlassButton>
               </div>
             </div>
             <div
               ref="previewBox"
-              v-loading="previewLoading"
               class="preview-canvas"
+              :class="{ 'is-loading': previewLoading }"
             >
               <img
                 v-if="previewSrc"
@@ -211,6 +307,7 @@ const {
                 alt=""
               />
               <div v-else class="muted-text">选择左侧缩略图查看完整页面</div>
+              <GlassLoading v-if="previewLoading" :loading="true" />
             </div>
           </div>
         </div>
@@ -220,18 +317,18 @@ const {
         <div>
           <div class="action-title">打印准备</div>
           <div class="muted-text">
-            仅打印选中页；打印走原始矢量内容，与预览清晰度无关。
+            仅打印选中页；每页方向按规则独立生效，打印走原始矢量内容。
           </div>
         </div>
-        <el-button
+        <GlassButton
           type="primary"
-          :icon="Printer"
           :loading="printing"
           :disabled="selectedCount === 0"
           @click="printSelected"
         >
+          <AppIcon name="Printer" />
           {{ printing ? "发送中..." : `打印 ${selectedCount} 页` }}
-        </el-button>
+        </GlassButton>
       </div>
       <div v-if="lastResult" class="result-line muted-text">
         已发送 {{ lastResult.printed_pages }} 页
@@ -240,7 +337,7 @@ const {
         >
         <template v-else>到默认打印机</template>
       </div>
-    </el-card>
+    </GlassCard>
   </div>
 </template>
 

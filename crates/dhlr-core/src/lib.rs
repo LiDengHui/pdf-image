@@ -1,3 +1,4 @@
+mod pdf_load;
 pub mod browser;
 pub mod cli_install;
 mod error;
@@ -13,6 +14,7 @@ pub mod pandoc;
 pub mod pdf2image;
 pub mod pdf_ops;
 pub mod print;
+pub mod print_layout;
 pub mod progress;
 pub mod render;
 pub mod tool_paths;

@@ -68,6 +68,10 @@ pub struct PdfPrintPayload {
     pub pages: String,
     pub printer: Option<String>,
     pub copies: Option<u32>,
+    #[serde(default)]
+    pub rules: Vec<dhlr_core::print_layout::PageRule>,
+    #[serde(default)]
+    pub default_rule: Option<dhlr_core::print_layout::PageRule>,
 }
 
 #[derive(serde::Serialize, Debug)]

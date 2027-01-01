@@ -7,6 +7,9 @@ use dhlr_core::md2docx::Md2DocxOptions;
 use dhlr_core::md2pdf::Md2PdfOptions;
 use dhlr_core::pdf2image::Pdf2ImageOptions;
 use dhlr_core::pdf_ops::PdfOperation;
+use dhlr_core::print_layout::{
+    PrintSpec, compile_print_document, parse_page_rule,
+};
 use dhlr_core::progress::{ProgressEvent, ProgressSink, render_progress_sink_for};
 use dhlr_core::word2pdf::Word2PdfOptions;
 use dhlr_core::Result;
@@ -16,7 +19,10 @@ use crate::cli::{Cli, Command, ImageArgs, PdfArgs};
 
 pub fn run(cli: Cli) -> Result<()> {
     let json = cli.json;
-    let self_reporting = matches!(cli.command, Command::Word2Pdf(_));
+    let self_reporting = matches!(
+        cli.command,
+        Command::Word2Pdf(_) | Command::PdfLayout(_) | Command::PdfPrint(_)
+    );
     let progress: Box<dyn ProgressSink> = if json {
         Box::new(NdjsonProgressSink::stdout())
     } else {
@@ -68,6 +74,28 @@ pub fn run_with_progress(cli: Cli, progress: &dyn ProgressSink) -> Result<()> {
             },
             progress,
         ),
+        Command::PdfLayout(args) => {
+            let spec = build_print_spec(args.pages, &args.rules, args.rules_file.as_deref())?;
+            let summary = compile_print_document(&args.input, &spec, &args.output)?;
+            if json {
+                println!(
+                    "{}",
+                    json!({
+                        "type": "result",
+                        "output": args.output.to_string_lossy(),
+                        "source_pages": summary.source_pages,
+                        "pages": summary.output_pages,
+                    })
+                );
+            } else {
+                println!("Wrote pdf: {}", args.output.display());
+            }
+            Ok(())
+        }
+        Command::PdfPrint(args) => {
+            let spec = build_print_spec(args.pages, &args.rules, args.rules_file.as_deref())?;
+            run_pdf_print(&args.input, &spec, args.printer.as_deref(), args.copies, json)
+        }
         Command::ImgMerge(args) => dhlr_core::image_ops::run_with_progress(
             ImageOperation::Merge {
                 inputs: args.inputs,
@@ -157,6 +185,74 @@ pub fn run_with_progress(cli: Cli, progress: &dyn ProgressSink) -> Result<()> {
             Ok(())
         }
     }
+}
+
+fn build_print_spec(
+    pages: Option<String>,
+    rule_texts: &[String],
+    rules_file: Option<&std::path::Path>,
+) -> Result<PrintSpec> {
+    let mut spec = match rules_file {
+        Some(path) => {
+            let text = std::fs::read_to_string(path).map_err(|error| {
+                dhlr_core::AppError::PrintPdf(format!(
+                    "读取规则文件失败 {}: {error}",
+                    path.display()
+                ))
+            })?;
+            serde_json::from_str::<PrintSpec>(&text).map_err(|error| {
+                dhlr_core::AppError::PrintPdf(format!(
+                    "解析规则文件失败 {}: {error}",
+                    path.display()
+                ))
+            })?
+        }
+        None => PrintSpec::default(),
+    };
+    if let Some(pages) = pages {
+        spec.pages = pages;
+    }
+    for text in rule_texts {
+        spec.rules.push(parse_page_rule(text)?);
+    }
+    Ok(spec)
+}
+
+fn run_pdf_print(
+    input: &std::path::Path,
+    spec: &PrintSpec,
+    printer: Option<&str>,
+    copies: u32,
+    json: bool,
+) -> Result<()> {
+    let job = std::env::temp_dir().join(format!(
+        "dhlr-print-{}-{}.pdf",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0),
+    ));
+    let summary = compile_print_document(input, spec, &job)?;
+    let plan = dhlr_core::print::print_plan(&job, printer, copies);
+    let print_result = dhlr_core::print::run_print(&plan);
+    let _ = std::fs::remove_file(&job);
+    print_result?;
+    if json {
+        println!(
+            "{}",
+            json!({
+                "type": "result",
+                "printed_pages": summary.output_pages,
+                "source_pages": summary.source_pages,
+                "printer": printer,
+                "silent": plan.silent,
+            })
+        );
+    } else {
+        println!("Printed {} page(s)", summary.output_pages);
+    }
+    Ok(())
 }
 
 fn run_pdf(args: PdfArgs, progress: &dyn ProgressSink) -> Result<()> {

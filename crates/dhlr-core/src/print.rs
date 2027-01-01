@@ -128,7 +128,7 @@ fn page_sizes_via_pdfium(input: &Path, lopdf_error: lopdf::Error) -> Result<Vec<
     Ok(sizes)
 }
 
-fn number(object: &Object) -> f32 {
+pub(crate) fn number(object: &Object) -> f32 {
     match object {
         Object::Integer(value) => *value as f32,
         Object::Real(value) => *value,
@@ -137,7 +137,7 @@ fn number(object: &Object) -> f32 {
 }
 
 /// 沿 Parent 链查找可继承的页面属性（MediaBox / Rotate 等）。
-fn inherited<'a>(
+pub(crate) fn inherited<'a>(
     document: &'a LoDocument,
     mut dictionary: &'a Dictionary,
     key: &[u8],
@@ -160,7 +160,7 @@ pub fn extract_pages(input: &Path, pages: &[u32], output: &Path) -> Result<()> {
         return Err(AppError::PrintPdf("no pages selected".into()));
     }
 
-    let mut document = LoDocument::load(input)?;
+    let mut document = crate::pdf_load::load_pdf_document(input)?;
     let available = document.get_pages();
     if available.is_empty() {
         return Err(AppError::EmptyDocument);
@@ -542,7 +542,7 @@ pub fn list_printers() -> Result<Vec<String>> {
 /// lopdf 无法解析某些由 printpdf / 线性化工具生成的 PDF。
 /// 把内部 Parse(InvalidTrailer) 之类的错误翻译成中文，避免用户看到术语。
 fn load_compose_source(path: &Path) -> Result<LoDocument> {
-    LoDocument::load(path).map_err(|error| {
+    crate::pdf_load::load_pdf_document(path).map_err(|error| {
         eprintln!("[dhlr] lopdf 解析失败 {:?}: {}", path, error);
         AppError::PrintPdf(format!(
             "无法解析这个 PDF 的结构（{}）。可先用「PDF 转图片」或系统打印为 PDF 重新生成后再编辑。",

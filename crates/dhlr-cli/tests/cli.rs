@@ -294,3 +294,161 @@ fn write_fixture_pdf(root: &Path, stem: &str, page_sizes: &[(f32, f32)]) -> Path
     fs::write(&pdf_path, doc.build().expect("fixture pdf")).expect("pdf fixture written");
     pdf_path
 }
+
+#[test]
+fn cli_parses_pdf_layout_and_print() {
+    let layout = dhlr_cli::Cli::parse_from([
+        "dhlr",
+        "pdf-layout",
+        "input.pdf",
+        "-o",
+        "out.pdf",
+        "--pages",
+        "1-3,5",
+        "--rule",
+        "4:landscape,a4",
+    ]);
+    let print = dhlr_cli::Cli::parse_from([
+        "dhlr",
+        "pdf-print",
+        "input.pdf",
+        "--rule",
+        "1-2:portrait,a4",
+        "--printer",
+        "Office",
+        "--copies",
+        "2",
+    ]);
+
+    match layout.command {
+        dhlr_cli::Command::PdfLayout(args) => {
+            assert_eq!(args.input, PathBuf::from("input.pdf"));
+            assert_eq!(args.output, PathBuf::from("out.pdf"));
+            assert_eq!(args.pages.as_deref(), Some("1-3,5"));
+            assert_eq!(args.rules, vec!["4:landscape,a4".to_string()]);
+        }
+        other => panic!("expected pdf-layout command, got {other:?}"),
+    }
+
+    match print.command {
+        dhlr_cli::Command::PdfPrint(args) => {
+            assert_eq!(args.input, PathBuf::from("input.pdf"));
+            assert_eq!(args.rules, vec!["1-2:portrait,a4".to_string()]);
+            assert_eq!(args.printer.as_deref(), Some("Office"));
+            assert_eq!(args.copies, 2);
+        }
+        other => panic!("expected pdf-print command, got {other:?}"),
+    }
+}
+
+#[test]
+fn pdf_layout_writes_mixed_orientation_pages() {
+    let temp = tempdir().expect("temp dir");
+    let input = write_lopdf_fixture(temp.path(), "mixed", &[(595.0, 842.0), (595.0, 842.0)]);
+    let output = temp.path().join("print.pdf");
+
+    Command::cargo_bin("dhlr")
+        .expect("binary exists")
+        .args([
+            "pdf-layout",
+            input.to_str().expect("utf8 path"),
+            "-o",
+            output.to_str().expect("utf8 path"),
+            "--rule",
+            "1:landscape,a4",
+            "--rule",
+            "2:portrait,a4",
+        ])
+        .assert()
+        .success();
+
+    let sizes = dhlr_core::print::page_sizes(&output).expect("output readable");
+    assert_eq!(sizes.len(), 2);
+    assert!((sizes[0].width - 841.89).abs() < 0.1);
+    assert!((sizes[0].height - 595.28).abs() < 0.1);
+    assert!((sizes[1].width - 595.28).abs() < 0.1);
+    assert!((sizes[1].height - 841.89).abs() < 0.1);
+    assert_eq!(sizes[0].rotation, 0);
+    assert_eq!(sizes[1].rotation, 0);
+}
+
+#[test]
+fn pdf_layout_reads_rules_file() {
+    let temp = tempdir().expect("temp dir");
+    let input = write_lopdf_fixture(temp.path(), "rules", &[(595.0, 842.0), (595.0, 842.0)]);
+    let output = temp.path().join("print.pdf");
+    let rules = temp.path().join("rules.json");
+    fs::write(
+        &rules,
+        r#"{
+            "pages": "2",
+            "rules": [
+                { "pages": "2", "orientation": "landscape", "paper": "a4" }
+            ],
+            "default": {}
+        }"#,
+    )
+    .expect("rules written");
+
+    Command::cargo_bin("dhlr")
+        .expect("binary exists")
+        .args([
+            "pdf-layout",
+            input.to_str().expect("utf8 path"),
+            "-o",
+            output.to_str().expect("utf8 path"),
+            "--rules-file",
+            rules.to_str().expect("utf8 path"),
+        ])
+        .assert()
+        .success();
+
+    let sizes = dhlr_core::print::page_sizes(&output).expect("output readable");
+    assert_eq!(sizes.len(), 1);
+    assert!((sizes[0].width - 841.89).abs() < 0.1);
+    assert!((sizes[0].height - 595.28).abs() < 0.1);
+}
+
+fn write_lopdf_fixture(root: &Path, stem: &str, page_sizes: &[(f32, f32)]) -> PathBuf {
+    use lopdf::{Document, Object, Stream};
+
+    let mut doc = Document::with_version("1.5");
+    let pages_id = doc.new_object_id();
+    let mut refs = Vec::new();
+    for (width, height) in page_sizes {
+        let page_id = doc.new_object_id();
+        refs.push(Object::Reference(page_id));
+        let content_id = doc.add_object(Object::Stream(Stream::new(
+            lopdf::dictionary!(),
+            format!("q 0 0 {width} {height} re S Q").into_bytes(),
+        )));
+        doc.objects.insert(
+            page_id,
+            Object::Dictionary(lopdf::dictionary! {
+                "Type" => "Page",
+                "Parent" => pages_id,
+                "MediaBox" => vec![
+                    0.into(),
+                    0.into(),
+                    Object::Real(*width),
+                    Object::Real(*height)
+                ],
+                "Resources" => lopdf::dictionary! {},
+                "Contents" => content_id
+            }),
+        );
+    }
+    doc.objects.insert(
+        pages_id,
+        Object::Dictionary(lopdf::dictionary! {
+            "Type" => "Pages",
+            "Kids" => refs,
+            "Count" => page_sizes.len() as i64
+        }),
+    );
+    let catalog_id = doc.add_object(lopdf::dictionary! { "Type" => "Catalog", "Pages" => pages_id });
+    doc.trailer.set("Root", catalog_id);
+    let path = root.join(format!("{stem}.pdf"));
+    doc.save(&path).expect("fixture pdf written");
+    path
+}

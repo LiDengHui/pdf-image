@@ -7,21 +7,32 @@ import {
   watch,
 } from "vue";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
-import { ElMessage } from "element-plus";
+import { toast } from "../utils/feedback";
 import { useSessionState } from "../utils/sessionState";
 import {
   COLUMNS,
   PREVIEW_MAX_WIDTH,
   THUMB_WIDTH,
+  type OrientationRule,
+  type PageRule,
   type PageSizeDto,
+  type PaperSize,
   type PrintResultDto,
   type RenderedPageDto,
+  type ScaleMode,
 } from "../utils/pdfPrint";
 
 export function usePdfPrint() {
   const input = useSessionState("pdfPrint.input", "");
   const printer = useSessionState("pdfPrint.printer", "");
   const copies = useSessionState("pdfPrint.copies", "1");
+  const paper = useSessionState<PaperSize>("pdfPrint.paper", "auto");
+  const scale = useSessionState<ScaleMode>("pdfPrint.scale", "fit");
+  const margin = useSessionState("pdfPrint.margin", "0");
+  const orientationRules = useSessionState<OrientationRule[]>(
+    "pdfPrint.orientationRules",
+    [],
+  );
   const pageText = ref("");
 
   const sizes = ref<PageSizeDto[]>([]);
@@ -125,6 +136,7 @@ export function usePdfPrint() {
 
   async function openFile(path: string) {
     if (!path) return;
+    const changed = input.value !== path;
     input.value = path;
     loadingDoc.value = true;
     selected.value = new Set();
@@ -132,6 +144,7 @@ export function usePdfPrint() {
     thumbInFlight.clear();
     previewSrc.value = "";
     pageText.value = "";
+    if (changed) orientationRules.value = [];
     lastResult.value = null;
     try {
       sizes.value = await invoke<PageSizeDto[]>("pdf_print_page_sizes", {
@@ -140,7 +153,7 @@ export function usePdfPrint() {
       previewPage.value = 1;
       if (sizes.value.length > 0) await ensurePreview(1);
     } catch (error) {
-      ElMessage.error(String(error));
+      toast.error(String(error));
       sizes.value = [];
     } finally {
       loadingDoc.value = false;
@@ -211,7 +224,7 @@ export function usePdfPrint() {
         previewSrc.value = convertFileSrc(rendered.path);
       void prefetchNeighbors(page);
     } catch (error) {
-      ElMessage.error(String(error));
+      toast.error(String(error));
     } finally {
       previewLoading.value = false;
     }
@@ -335,30 +348,107 @@ export function usePdfPrint() {
     }
   }
 
+  function selectorMatchesPage(expression: string, page: number): boolean {
+    const text = expression.trim().toLowerCase();
+    if (!text || text === "all") return true;
+    if (text === "odd") return page % 2 === 1;
+    if (text === "even") return page % 2 === 0;
+    for (const token of text.split(",")) {
+      const part = token.trim();
+      if (!part) continue;
+      const [from, to] = part.split("-");
+      const start = Number(from);
+      const end = to === undefined ? start : Number(to);
+      if (!Number.isFinite(start) || !Number.isFinite(end)) continue;
+      const [low, high] = start <= end ? [start, end] : [end, start];
+      if (page >= low && page <= high) return true;
+    }
+    return false;
+  }
+
+  function orientationForPage(page: number): "portrait" | "landscape" | null {
+    for (
+      let index = orientationRules.value.length - 1;
+      index >= 0;
+      index -= 1
+    ) {
+      const rule = orientationRules.value[index];
+      if (selectorMatchesPage(rule.pages, page)) return rule.orientation;
+    }
+    return null;
+  }
+
+  function pageBadge(page: number): string {
+    const orientation = orientationForPage(page);
+    if (orientation === "landscape") return "横";
+    if (orientation === "portrait") return "竖";
+    return "";
+  }
+
+  function setSelectedOrientation(orientation: "portrait" | "landscape") {
+    if (selected.value.size === 0) {
+      toast.warning("请先选择要设置的页面");
+      return;
+    }
+    const pages = selectedText.value;
+    const next = orientationRules.value.filter((rule) => rule.pages !== pages);
+    next.push({ pages, orientation });
+    orientationRules.value = next;
+  }
+
+  function removeOrientationRule(index: number) {
+    orientationRules.value = orientationRules.value.filter(
+      (_, ruleIndex) => ruleIndex !== index,
+    );
+  }
+
+  function clearOrientationRules() {
+    orientationRules.value = [];
+  }
+
   async function printSelected() {
     if (selected.value.size === 0) {
-      ElMessage.warning("请先选择要打印的页码");
+      toast.warning("请先选择要打印的页码");
+      return;
+    }
+    const marginValue = Number(margin.value);
+    if (!Number.isFinite(marginValue) || marginValue < 0) {
+      toast.warning("页边距需要是非负数");
       return;
     }
     printing.value = true;
     lastResult.value = null;
     try {
+      const defaultRule: PageRule = {
+        pages: "all",
+        orientation: "auto",
+        paper: paper.value,
+        scale: scale.value,
+        margin_mm: marginValue,
+      };
+      const rules: PageRule[] = orientationRules.value.map((rule) => ({
+        ...defaultRule,
+        pages: rule.pages,
+        orientation: rule.orientation,
+      }));
       const result = await invoke<PrintResultDto>("pdf_print", {
         payload: {
           input: input.value,
           pages: selectedText.value,
           printer: printer.value || null,
           copies: Number(copies.value) || 1,
+          rules,
+          default_rule: defaultRule,
         },
       });
       lastResult.value = result;
       if (result.silent) {
-        ElMessage.success(`已发送 ${result.printed_pages} 页到打印机`);
+        toast.success(`已发送 ${result.printed_pages} 页到打印机`);
       } else {
-        ElMessage.info(result.hint || "已打开系统打印窗口");
+        toast.info(result.hint || "已打开系统打印窗口");
       }
     } catch (error) {
-      ElMessage.error(String(error));
+      toast.error(String(error));
     } finally {
       printing.value = false;
     }
@@ -397,6 +487,7 @@ export function usePdfPrint() {
     applyPageText,
     aspectOf,
     cellWidth,
+    clearOrientationRules,
     clearSelection,
     COLUMNS,
     containerWidth,
@@ -413,8 +504,11 @@ export function usePdfPrint() {
     onDrop,
     onScroll,
     openFile,
+    orientationRules,
+    pageBadge,
     pageCount,
     pageText,
+    paper,
     pickFile,
     previewBox,
     previewLoading,
@@ -425,6 +519,7 @@ export function usePdfPrint() {
     printers,
     printing,
     printSelected,
+    removeOrientationRule,
     rowHeight,
     scrollTop,
     selectAll,
@@ -433,6 +528,9 @@ export function usePdfPrint() {
     selectedText,
     selecting,
     selectParity,
+    setSelectedOrientation,
+    scale,
+    margin,
     sizes,
     thumbs,
     thumbInFlight,

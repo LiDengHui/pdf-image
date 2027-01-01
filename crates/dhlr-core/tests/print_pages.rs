@@ -86,6 +86,39 @@ fn extract_pages_keeps_selected_pages_in_order() {
 }
 
 #[test]
+fn extract_pages_accepts_nonstandard_trailer_pdf() {
+    use justpdf::{DocumentBuilder, PageBuilder};
+
+    let temp = tempdir().expect("temp dir");
+    let mut just = DocumentBuilder::new();
+    let font = just.add_standard_font("Helvetica");
+    for (width, height) in [(100.0, 120.0), (200.0, 120.0)] {
+        let mut page = PageBuilder::new(width, height);
+        page.add_font(&font, "Helvetica");
+        page.begin_text();
+        page.set_font(&font, 12.0);
+        page.move_to(10.0, 20.0);
+        page.show_text("page");
+        page.end_text();
+        just.add_page(page);
+    }
+    let input = temp.path().join("justpdf.pdf");
+    std::fs::write(&input, just.build().expect("justpdf build")).expect("fixture written");
+    assert!(
+        LoDocument::load(&input).is_err(),
+        "fixture should fail strict lopdf parsing"
+    );
+
+    let output = temp.path().join("picked.pdf");
+    extract_pages(&input, &[2], &output).expect("extract succeeds via pdfium normalization");
+
+    let sizes = page_sizes(&output).expect("output readable");
+    assert_eq!(sizes.len(), 1);
+    assert!((sizes[0].width - 200.0).abs() < 0.02);
+    assert!((sizes[0].height - 120.0).abs() < 0.02);
+}
+
+#[test]
 fn extract_pages_rejects_empty_selection() {
     let temp = tempdir().expect("temp dir");
     let input = write_fixture_pdf(temp.path(), "empty", &[(100.0, 120.0)]);
@@ -465,20 +498,20 @@ fn page_sizes_falls_back_to_pdfium_when_lopdf_rejects_trailer() {
 }
 
 #[test]
-fn compose_pages_reports_unsupported_source_format_clearly() {
+fn compose_pages_accepts_pdf_lopdf_cannot_parse() {
     let path = std::path::Path::new(
         "/Users/yanqi/work/pdf-image/D:/dhlx/pdf-to-image/output/pdf/benchmark-1000-pages-rust.pdf",
     );
     if !path.is_file() {
         return;
     }
-    let out = std::env::temp_dir().join("compose-unsupported.pdf");
-    let refs = [PageRef { doc: 0, page: 1 }];
-    let error = compose_pages(path, &[], &refs, &out)
-        .unwrap_err()
-        .to_string();
     assert!(
-        error.contains("无法解析") || error.contains("不支持"),
-        "error should be user-readable, got: {error}"
+        lopdf::Document::load(path).is_err(),
+        "fixture must reproduce lopdf failure"
     );
+    let temp = tempdir().expect("temp dir");
+    let out = temp.path().join("compose-normalized.pdf");
+    let refs = [PageRef { doc: 0, page: 1 }];
+    compose_pages(path, &[], &refs, &out).expect("compose normalizes via pdfium");
+    assert_eq!(page_sizes(&out).expect("output readable").len(), 1);
 }

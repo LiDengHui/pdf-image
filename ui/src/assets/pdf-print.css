@@ -38,6 +38,13 @@
     flex: 1 1 auto;
     min-width: 0;
   }
+  .rule-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
   .thumb-grid {
     max-height: 320px;
   }
@@ -60,6 +67,13 @@
 .list-actions {
   display: flex;
   gap: 4px;
+}
+.rule-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
 }
 .thumb-grid {
   flex: 1;

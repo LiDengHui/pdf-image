@@ -28,6 +28,10 @@ pub enum Command {
     PdfMerge(PdfMergeArgs),
     #[command(name = "pdf-split")]
     PdfSplit(PdfSplitArgs),
+    #[command(name = "pdf-layout")]
+    PdfLayout(PdfLayoutArgs),
+    #[command(name = "pdf-print")]
+    PdfPrint(PdfPrintArgs),
     #[command(name = "img-merge")]
     ImgMerge(ImgMergeArgs),
     #[command(name = "img-crop")]
@@ -136,6 +140,38 @@ pub struct PdfSplitArgs {
     pub output: PathBuf,
     #[arg(long)]
     pub pages: Option<String>,
+}
+
+#[derive(Debug, Args, Clone)]
+pub struct PdfLayoutArgs {
+    pub input: PathBuf,
+    #[arg(short, long)]
+    pub output: PathBuf,
+    #[arg(long)]
+    pub pages: Option<String>,
+    /// 页面规则，可重复，例如 --rule "1-3:landscape,a4,margin=10"
+    #[arg(long = "rule")]
+    pub rules: Vec<String>,
+    /// JSON 规则文件（PrintSpec 结构）
+    #[arg(long)]
+    pub rules_file: Option<PathBuf>,
+}
+
+#[derive(Debug, Args, Clone)]
+pub struct PdfPrintArgs {
+    pub input: PathBuf,
+    #[arg(long)]
+    pub pages: Option<String>,
+    /// 页面规则，可重复，例如 --rule "4:landscape,a4"
+    #[arg(long = "rule")]
+    pub rules: Vec<String>,
+    /// JSON 规则文件（PrintSpec 结构）
+    #[arg(long)]
+    pub rules_file: Option<PathBuf>,
+    #[arg(long)]
+    pub printer: Option<String>,
+    #[arg(long, default_value_t = 1)]
+    pub copies: u32,
 }
 
 #[derive(Debug, Args, Clone)]
